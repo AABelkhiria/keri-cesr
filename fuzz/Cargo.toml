@@ -126,6 +126,13 @@ bench = false
 [workspace]
 members = ["."]
 
+[[bin]]
+name = "essr"
+path = "fuzz_targets/essr.rs"
+test = false
+doc = false
+bench = false
+
 [lints.rust]
 unsafe_code = "forbid"
 
