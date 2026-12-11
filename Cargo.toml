@@ -113,6 +113,11 @@ name = "cipher"
 harness = false
 required-features = ["crypto"]
 
+[[bench]]
+name = "essr"
+harness = false
+required-features = ["crypto"]
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
