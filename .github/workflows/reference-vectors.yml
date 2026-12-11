@@ -28,5 +28,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: tools/reference-vectors/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/reference-vectors/uv.lock
+      # pysodium loads libsodium at import time.
+      - run: sudo apt-get install -y --no-install-recommends libsodium23
       - run: npm ci --prefix tools/reference-vectors
+      - run: uv sync --locked --project tools/reference-vectors
       - run: npm run --prefix tools/reference-vectors check
