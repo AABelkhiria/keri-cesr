@@ -32,6 +32,12 @@ pub const X25519_PRIVATE_KEY_SIZE: usize = 32;
 
 const SEALED_BOX_ALGORITHM: &str = "X25519/XSalsa20-Poly1305 sealed box";
 
+/// Bytes a sealed box adds to its plaintext.
+pub const SEALED_BOX_OVERHEAD: usize = nacl_sealed_box::SEAL_OVERHEAD;
+
+/// Largest plaintext [`Encrypter::seal`] accepts, so the sealed box fits one CESR byte-text value.
+pub const MAX_SEALED_PLAINTEXT_BYTES: usize = crate::matter::MAX_RAW_MATERIAL_BYTES - SEALED_BOX_OVERHEAD;
+
 /// Raw byte width of ciphertext wrapping a 44-character qualified signing seed.
 pub const SEED_CIPHERTEXT_RAW_SIZE: usize = 92;
 
@@ -412,12 +418,40 @@ impl Encrypter {
         self.encrypt(CiphertextKind::QualifiedSalt, plaintext.as_ref())
     }
 
+    /// Seals arbitrary bytes, such as an ESSR payload, as a raw `crypto_box_seal` box with a fresh
+    /// ephemeral key.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CesrError::InputTooLarge`] above [`MAX_SEALED_PLAINTEXT_BYTES`], or a typed
+    /// entropy or primitive error.
+    pub fn seal(&self, plaintext: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        if plaintext.len() > MAX_SEALED_PLAINTEXT_BYTES {
+            return Err(CesrError::InputTooLarge {
+                context: "sealed plaintext",
+                length: plaintext.len(),
+                maximum: MAX_SEALED_PLAINTEXT_BYTES,
+            }
+            .into());
+        }
+        self.seal_with_ephemeral_secret(plaintext, ephemeral_secret()?)
+    }
+
     fn encrypt(&self, kind: CiphertextKind, plaintext: &[u8]) -> Result<Ciphertext, CryptoError> {
-        let mut entropy = Zeroizing::new([0_u8; X25519_PUBLIC_KEY_SIZE]);
-        getrandom::fill(&mut *entropy).map_err(|source| CryptoError::EntropyUnavailable {
-            source: Box::new(source),
-        })?;
-        self.encrypt_with_ephemeral_secret(kind, plaintext, entropy)
+        self.encrypt_with_ephemeral_secret(kind, plaintext, ephemeral_secret()?)
+    }
+
+    fn seal_with_ephemeral_secret(
+        &self,
+        plaintext: &[u8],
+        ephemeral_secret: Zeroizing<[u8; X25519_PUBLIC_KEY_SIZE]>,
+    ) -> Result<Vec<u8>, CryptoError> {
+        seal_with_rng(&mut FixedEntropy::new(ephemeral_secret), &self.key, plaintext).map_err(|source| {
+            CryptoError::EncryptionFailed {
+                algorithm: SEALED_BOX_ALGORITHM,
+                source: Box::new(source),
+            }
+        })
     }
 
     fn encrypt_with_ephemeral_secret(
@@ -426,12 +460,7 @@ impl Encrypter {
         plaintext: &[u8],
         ephemeral_secret: Zeroizing<[u8; X25519_PUBLIC_KEY_SIZE]>,
     ) -> Result<Ciphertext, CryptoError> {
-        let mut entropy = FixedEntropy::new(ephemeral_secret);
-        let raw =
-            seal_with_rng(&mut entropy, &self.key, plaintext).map_err(|source| CryptoError::EncryptionFailed {
-                algorithm: SEALED_BOX_ALGORITHM,
-                source: Box::new(source),
-            })?;
+        let raw = self.seal_with_ephemeral_secret(plaintext, ephemeral_secret)?;
         Ciphertext::from_raw(kind, &raw)
     }
 
@@ -1038,6 +1067,18 @@ impl Decrypter {
         })
     }
 
+    /// Opens a raw sealed box made by [`Encrypter::seal`] or libsodium's `crypto_box_seal`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CryptoError::DecryptionFailed`] for a short, misaddressed, or altered box.
+    pub fn unseal(&self, sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
+        let plaintext = unseal(&self.key, sealed).map_err(|_| CryptoError::DecryptionFailed {
+            algorithm: SEALED_BOX_ALGORITHM,
+        })?;
+        Ok(Zeroizing::new(plaintext.as_bytes().to_vec()))
+    }
+
     fn open(&self, expected: CiphertextKind, ciphertext: &Ciphertext) -> Result<Plaintext, CryptoError> {
         if ciphertext.kind() != expected {
             return Err(CryptoError::CiphertextKindMismatch {
@@ -1095,6 +1136,14 @@ impl fmt::Debug for ParsedDecrypter {
     }
 }
 
+fn ephemeral_secret() -> Result<Zeroizing<[u8; X25519_PUBLIC_KEY_SIZE]>, CryptoError> {
+    let mut entropy = Zeroizing::new([0_u8; X25519_PUBLIC_KEY_SIZE]);
+    getrandom::fill(&mut *entropy).map_err(|source| CryptoError::EntropyUnavailable {
+        source: Box::new(source),
+    })?;
+    Ok(entropy)
+}
+
 fn reject_trailing(context: &'static str, total: usize, consumed: usize) -> Result<(), CryptoError> {
     let trailing = total
         .checked_sub(consumed)
@@ -1126,6 +1175,37 @@ mod tests {
     const REFERENCE_SEED_QB64: &str = "ABg7MMQPKnZG-uOiRWVlH5ZvzilHheNYhtoE8NzeBsAr";
     const REFERENCE_SALT_RAW: [u8; 16] = [54, 8, 100, 13, 161, 187, 57, 141, 112, 141, 160, 192, 19, 74, 135, 114];
     const P256_QB64: &str = "1AAJA-blKBTkTkEEOX_Yq3i3KxZJvcHarPfu_crKVwcfEwvQ";
+
+    #[test]
+    fn sealed_payloads_open_only_for_their_recipient() -> Result<(), CryptoError> {
+        let recipient = Signer::from_seed(&CRYPT_SEED, KeyTransferability::Transferable)?;
+        let other = Signer::from_seed(&[9_u8; 32], KeyTransferability::Transferable)?;
+        let encrypter = Encrypter::from_verification_key(recipient.verifier())?;
+        let large = vec![3_u8; 20_000];
+        for plaintext in [&b""[..], b"XSCS", &large] {
+            let sealed = encrypter.seal(plaintext)?;
+            assert_eq!(sealed.len(), plaintext.len() + SEALED_BOX_OVERHEAD);
+            assert_eq!(
+                Decrypter::from_signer(&recipient).unseal(&sealed)?.as_slice(),
+                plaintext
+            );
+            assert!(matches!(
+                Decrypter::from_signer(&other).unseal(&sealed),
+                Err(CryptoError::DecryptionFailed { .. })
+            ));
+        }
+        let mut altered = encrypter.seal(b"payload")?;
+        if let Some(last) = altered.last_mut() {
+            *last ^= 1;
+        }
+        assert!(Decrypter::from_signer(&recipient).unseal(&altered).is_err());
+        assert!(Decrypter::from_signer(&recipient).unseal(&[0_u8; 47]).is_err());
+        assert!(matches!(
+            encrypter.seal(&vec![0_u8; MAX_SEALED_PLAINTEXT_BYTES + 1]),
+            Err(CryptoError::Cesr { source }) if matches!(*source, CesrError::InputTooLarge { .. })
+        ));
+        Ok(())
+    }
 
     #[test]
     fn reference_verifier_conversion_and_seed_matching_are_exact() -> Result<(), CryptoError> {
