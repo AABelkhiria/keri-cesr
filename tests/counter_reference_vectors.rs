@@ -10,6 +10,16 @@ use serde::Deserialize;
 
 const REFERENCE_SHA: &str = "91a04a5edd804425f42be75ffbf034f8d14e5cb2";
 
+/// Codes defined by keripy only; the ESSR fixture covers them.
+const KERIPY_ONLY: [CounterCode; 2] = [CounterCode::ESSR_PAYLOADS, CounterCode::BIG_ESSR_PAYLOADS];
+
+fn reference_codes() -> impl Iterator<Item = CounterCode> {
+    CounterCode::ALL
+        .iter()
+        .copied()
+        .filter(|code| !KERIPY_ONLY.contains(code))
+}
+
 #[derive(Debug, Deserialize)]
 struct Fixture {
     schema_version: u8,
@@ -142,7 +152,7 @@ fn fixture_metadata_is_pinned_and_records_binary_limitation() -> Result<(), Box<
 #[test]
 fn complete_reference_size_table_matches() -> Result<(), Box<dyn Error>> {
     let fixture = fixture()?;
-    assert_eq!(fixture.code_sizes.len(), CounterCode::ALL.len());
+    assert_eq!(fixture.code_sizes.len(), reference_codes().count());
     for case in fixture.code_sizes {
         let code = case.code.parse::<CounterCode>()?;
         let size = code.size();
@@ -157,7 +167,7 @@ fn complete_reference_size_table_matches() -> Result<(), Box<dyn Error>> {
 #[test]
 fn every_reference_counter_matches_in_both_domains() -> Result<(), Box<dyn Error>> {
     let fixture = fixture()?;
-    assert_eq!(fixture.cases.len(), CounterCode::ALL.len());
+    assert_eq!(fixture.cases.len(), reference_codes().count());
     for case in fixture.cases {
         let code = case.code.parse::<CounterCode>()?;
         let qb2 = decode_hex(&case.qb2_hex)?;

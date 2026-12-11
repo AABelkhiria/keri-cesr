@@ -117,8 +117,12 @@ impl CounterCode {
     pub const BIG_ATTACHED_MATERIAL_QUADLETS: Self = Self::long("-0V", 3, 5);
     /// KERI/ACDC protocol-stack CESR semantic version (`--AAA`).
     pub const KERI_PROTOCOL_STACK: Self = Self::long("--AAA", 5, 3);
+    /// ESSR payload group: sealed byte-text payloads (`-Z`).
+    pub const ESSR_PAYLOADS: Self = Self::short("-Z");
+    /// Big ESSR payload group (`-0Z`).
+    pub const BIG_ESSR_PAYLOADS: Self = Self::long("-0Z", 3, 5);
 
-    /// Complete supported code table in pinned reference order.
+    /// Supported codes: the TypeScript reference's table in order, then keripy's ESSR groups.
     pub const ALL: &'static [Self] = &[
         Self::CONTROLLER_INDEXED_SIGNATURES,
         Self::WITNESS_INDEXED_SIGNATURES,
@@ -135,6 +139,8 @@ impl CounterCode {
         Self::ATTACHED_MATERIAL_QUADLETS,
         Self::BIG_ATTACHED_MATERIAL_QUADLETS,
         Self::KERI_PROTOCOL_STACK,
+        Self::ESSR_PAYLOADS,
+        Self::BIG_ESSR_PAYLOADS,
     ];
 
     /// Canonical hard-code text.
@@ -746,7 +752,7 @@ mod tests {
 
     #[test]
     fn table_matches_reference_shape() -> Result<(), CesrError> {
-        assert_eq!(CounterCode::ALL.len(), 15);
+        assert_eq!(CounterCode::ALL.len(), 17);
         for code in CounterCode::ALL {
             assert_eq!(code.as_str().parse::<CounterCode>()?, *code);
             let size = code.size();
