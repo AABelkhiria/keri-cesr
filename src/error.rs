@@ -157,6 +157,8 @@ pub enum CesrError {
         /// Rejected, bounded derivation code.
         code: &'static str,
     },
+    /// A payload-type tag is malformed or names no known payload type.
+    InvalidPayloadType,
     /// Base64 text does not have the canonical structure of a SAD path.
     InvalidPath {
         /// Stable description of the violated path invariant.
@@ -283,6 +285,7 @@ impl fmt::Display for CesrError {
             Self::InvalidSequenceCode { code } => wrong_material(formatter, code, "sequence"),
             Self::InvalidBase64TextCode { code } => wrong_material(formatter, code, "Base64 text"),
             Self::InvalidByteTextCode { code } => wrong_material(formatter, code, "byte text"),
+            Self::InvalidPayloadType => formatter.write_str("CESR payload-type tag is not a known payload type"),
             Self::InvalidPath { .. } | Self::InvalidPathComponent { .. } | Self::PathResolutionFailed { .. } => {
                 format_path_error(self, formatter)
             }
