@@ -2,7 +2,8 @@
 
 CESR primitives and, behind the `crypto` feature, KERI cryptography in Rust. The behavior and wire
 bytes match [signify-ts](https://github.com/WebOfTrust/signify-ts), checked against fixtures it
-generates.
+generates; ESSR material, which signify-ts lacks, is checked against
+[keripy](https://github.com/WebOfTrust/keripy).
 
 Extracted from the signify-rs project.
 
@@ -14,12 +15,13 @@ Extracted from the signify-rs project.
 | `code` | Derivation code tables and sizes |
 | `matter` | Qualified material: parse and encode `qb64`, `qb2` |
 | `indexer` | Indexed signature material |
-| `counter` | KERI v1 count codes |
+| `counter` | KERI v1 count codes, including the ESSR payload groups `-Z` and `-0Z` |
 | `number`, `sequence` | CESR numbers and sequence numbers |
 | `bexter`, `path` | Base64 text and SAD paths |
-| `crypto` (feature) | Digests (BLAKE3), Ed25519 and P-256 verification, Ed25519 signing, Argon2id salt derivation, X25519 sealed-box encryption |
+| `texter`, `payload` | Byte text and the ESSR payload-type tag |
+| `crypto` (feature) | Digests (BLAKE3), Ed25519 and P-256 verification, Ed25519 signing, Argon2id salt derivation, X25519 sealed-box encryption of keys and whole payloads |
 
-Covers the CESR v1 subset implemented by signify-ts; no CESR v2 or genus tables.
+Covers the CESR v1 subset implemented by signify-ts, plus ESSR payloads; no CESR v2 or genus tables.
 
 The `crypto` feature is off by default, so CESR alone builds with only `base64` and `zeroize`.
 
