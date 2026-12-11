@@ -25,6 +25,8 @@ pub enum CodeFamily {
     Numeric,
     /// Variable-size Base64 text encodings (`BexDex`).
     Base64Text,
+    /// Variable-size byte-string encodings (keripy's `TexDex`).
+    Bytes,
 }
 
 /// Fixed and variable sizing information for one derivation code.
@@ -204,6 +206,18 @@ impl DerivationCode {
     pub const BASE64_TEXT_BIG_LEAD_1: Self = Self::variable("8AAA", 4, 1);
     /// Large variable Base64 text code with two lead bytes (`9AAA`).
     pub const BASE64_TEXT_BIG_LEAD_2: Self = Self::variable("9AAA", 4, 2);
+    /// Small variable byte-text code with no lead byte (`4B`).
+    pub const BYTES_LEAD_0: Self = Self::variable("4B", 2, 0);
+    /// Small variable byte-text code with one lead byte (`5B`).
+    pub const BYTES_LEAD_1: Self = Self::variable("5B", 2, 1);
+    /// Small variable byte-text code with two lead bytes (`6B`).
+    pub const BYTES_LEAD_2: Self = Self::variable("6B", 2, 2);
+    /// Large variable byte-text code with no lead byte (`7AAB`).
+    pub const BYTES_BIG_LEAD_0: Self = Self::variable("7AAB", 4, 0);
+    /// Large variable byte-text code with one lead byte (`8AAB`).
+    pub const BYTES_BIG_LEAD_1: Self = Self::variable("8AAB", 4, 1);
+    /// Large variable byte-text code with two lead bytes (`9AAB`).
+    pub const BYTES_BIG_LEAD_2: Self = Self::variable("9AAB", 4, 2);
 
     /// Every hard code present in the pinned reference's `Matter.Sizes` table.
     ///
@@ -253,12 +267,12 @@ impl DerivationCode {
         Self::BASE64_TEXT_BIG_LEAD_0,
         Self::BASE64_TEXT_BIG_LEAD_1,
         Self::BASE64_TEXT_BIG_LEAD_2,
-        Self::variable("4B", 2, 0),
-        Self::variable("5B", 2, 1),
-        Self::variable("6B", 2, 2),
-        Self::variable("7AAB", 4, 0),
-        Self::variable("8AAB", 4, 1),
-        Self::variable("9AAB", 4, 2),
+        Self::BYTES_LEAD_0,
+        Self::BYTES_LEAD_1,
+        Self::BYTES_LEAD_2,
+        Self::BYTES_BIG_LEAD_0,
+        Self::BYTES_BIG_LEAD_1,
+        Self::BYTES_BIG_LEAD_2,
     ];
 
     /// Canonical hard-code text.
@@ -311,6 +325,7 @@ impl DerivationCode {
             CodeFamily::Digest => matches!(self.value, "E" | "F" | "G" | "H" | "I" | "0D" | "0E" | "0F" | "0G"),
             CodeFamily::Numeric => matches!(self.value, "M" | "0H" | "N" | "0A"),
             CodeFamily::Base64Text => matches!(self.value, "4A" | "5A" | "6A" | "7AAA" | "8AAA" | "9AAA"),
+            CodeFamily::Bytes => matches!(self.value, "4B" | "5B" | "6B" | "7AAB" | "8AAB" | "9AAB"),
         }
     }
 }

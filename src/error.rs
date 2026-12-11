@@ -152,6 +152,11 @@ pub enum CesrError {
         /// Rejected, bounded derivation code.
         code: &'static str,
     },
+    /// Qualified material uses a supported derivation code that is not byte text.
+    InvalidByteTextCode {
+        /// Rejected, bounded derivation code.
+        code: &'static str,
+    },
     /// Base64 text does not have the canonical structure of a SAD path.
     InvalidPath {
         /// Stable description of the violated path invariant.
@@ -274,15 +279,10 @@ impl fmt::Display for CesrError {
             Self::InvalidHexCharacter { index, byte } => {
                 write!(formatter, "invalid hexadecimal byte 0x{byte:02x} at offset {index}")
             }
-            Self::InvalidNumericCode { code } => {
-                write!(formatter, "CESR derivation code {code} is not numeric")
-            }
-            Self::InvalidSequenceCode { code } => {
-                write!(formatter, "CESR derivation code {code} is not sequence material")
-            }
-            Self::InvalidBase64TextCode { code } => {
-                write!(formatter, "CESR derivation code {code} is not Base64 text material")
-            }
+            Self::InvalidNumericCode { code } => write!(formatter, "CESR derivation code {code} is not numeric"),
+            Self::InvalidSequenceCode { code } => wrong_material(formatter, code, "sequence"),
+            Self::InvalidBase64TextCode { code } => wrong_material(formatter, code, "Base64 text"),
+            Self::InvalidByteTextCode { code } => wrong_material(formatter, code, "byte text"),
             Self::InvalidPath { .. } | Self::InvalidPathComponent { .. } | Self::PathResolutionFailed { .. } => {
                 format_path_error(self, formatter)
             }
@@ -302,6 +302,10 @@ impl fmt::Display for CesrError {
             Self::InvalidUtf8 { source } => write!(formatter, "invalid UTF-8: {source}"),
         }
     }
+}
+
+fn wrong_material(formatter: &mut fmt::Formatter<'_>, code: &str, kind: &str) -> fmt::Result {
+    write!(formatter, "CESR derivation code {code} is not {kind} material")
 }
 
 fn format_path_error(error: &CesrError, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
