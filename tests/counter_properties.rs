@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR counters.
+//! Property and near-miss tests for CESR counters.
 
 use keri_cesr::{
     CesrError,

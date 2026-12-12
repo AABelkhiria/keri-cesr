@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for private Ed25519 signers.
+//! Property and near-miss tests for private Ed25519 signers.
 
 #![cfg(feature = "crypto")]
 

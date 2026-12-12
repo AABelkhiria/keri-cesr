@@ -1,8 +1,4 @@
-//! CESR-qualified digest material and verification.
-//!
-//! The pinned TypeScript `Diger` supports BLAKE3-256 only. This module models that supported
-//! algorithm explicitly, rejects every other CESR digest code before use, and composes the
-//! qualified-material engine without exposing a generic crypto-material inheritance hierarchy.
+//! CESR-qualified digests (the reference's `Diger`); only BLAKE3-256 is supported.
 
 use std::{fmt, str::FromStr};
 
@@ -14,13 +10,10 @@ use crate::{
 
 use crate::crypto::CryptoError;
 
-/// Raw byte width of every currently supported digest.
+/// Raw byte width of every supported digest.
 pub const DIGEST_RAW_SIZE: usize = blake3::OUT_LEN;
 
-/// A digest algorithm supported by the pinned signify-ts reference.
-///
-/// This enum is non-exhaustive so later reference-supported algorithms can be added without making
-/// downstream exhaustive matches part of the compatibility contract.
+/// A supported digest algorithm.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum DigestAlgorithm {
@@ -30,7 +23,7 @@ pub enum DigestAlgorithm {
 }
 
 impl DigestAlgorithm {
-    /// Returns the CESR derivation code for this digest algorithm.
+    /// Returns the derivation code.
     #[must_use]
     pub const fn code(self) -> DerivationCode {
         match self {
@@ -53,12 +46,9 @@ impl TryFrom<DerivationCode> for DigestAlgorithm {
     }
 }
 
-/// One immutable, CESR-qualified digest.
+/// A CESR-qualified digest.
 ///
-/// The raw bytes are public verification material rather than a secret. Construction validates the
-/// selected algorithm and exact raw width; encoded parsers additionally enforce canonical CESR
-/// spelling and whole-input consumption. Equality and [`Self::verify`] compare digest bytes in
-/// constant time through the audited BLAKE3 hash type.
+/// Digest bytes are public. Equality and [`Self::verify`] compare in constant time.
 ///
 /// ```
 /// use keri_cesr::crypto::digest::{Digest, DigestAlgorithm};
@@ -73,7 +63,7 @@ impl TryFrom<DerivationCode> for DigestAlgorithm {
 /// # }
 /// ```
 ///
-/// Invalid digest state cannot be assembled directly:
+/// Fields are private:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::digest::{Digest, DigestAlgorithm};
@@ -109,7 +99,7 @@ impl ParsedDigest {
         self.consumed
     }
 
-    /// Separates the digest from its consumed input length.
+    /// Returns the digest and consumed length.
     #[must_use]
     pub const fn into_parts(self) -> (Digest, usize) {
         (self.digest, self.consumed)
@@ -117,11 +107,7 @@ impl ParsedDigest {
 }
 
 impl Digest {
-    /// Derives a digest over the complete serialization.
-    ///
-    /// This operation is infallible because [`DigestAlgorithm`] can represent only implemented
-    /// algorithms and BLAKE3 accepts an arbitrary byte slice without allocating from a declared
-    /// input length.
+    /// Derives a digest over the whole serialization.
     #[must_use]
     pub fn derive(algorithm: DigestAlgorithm, serialization: &[u8]) -> Self {
         let raw = match algorithm {
@@ -130,19 +116,18 @@ impl Digest {
         Self { algorithm, raw }
     }
 
-    /// Constructs a digest from exactly one raw digest value.
+    /// Constructs a digest from exact raw bytes.
     ///
     /// # Errors
     ///
-    /// Returns a typed truncation error for short input and a trailing-material error for long
-    /// input.
+    /// Returns a typed truncation or trailing-material error for the wrong width.
     pub fn from_raw(algorithm: DigestAlgorithm, input: &[u8]) -> Result<Self, CryptoError> {
         let parsed = Self::parse_raw_prefix(algorithm, input)?;
         reject_trailing("digest raw material", input.len(), parsed.consumed)?;
         Ok(parsed.digest)
     }
 
-    /// Parses one fixed-width digest from the beginning of a raw byte stream.
+    /// Parses one digest from the beginning of a raw byte stream.
     ///
     /// # Errors
     ///
@@ -155,16 +140,16 @@ impl Digest {
         )?)
     }
 
-    /// Parses one canonical qb64 digest from the beginning of `input`.
+    /// Parses one qb64 digest from the beginning of `input`.
     ///
     /// # Errors
     ///
-    /// Returns a typed material error and rejects non-digest or unsupported digest codes.
+    /// Returns a typed material error or rejects an unsupported code.
     pub fn parse_qb64(input: &str) -> Result<ParsedDigest, CryptoError> {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64(input)?)
     }
 
-    /// Parses exactly one canonical qb64 digest.
+    /// Parses exactly one qb64 digest.
     ///
     /// # Errors
     ///
@@ -184,7 +169,7 @@ impl Digest {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64_bytes(input)?)
     }
 
-    /// Parses exactly one UTF-8 qb64 digest from bytes.
+    /// Parses exactly one UTF-8 qb64 digest.
     ///
     /// # Errors
     ///
@@ -195,16 +180,16 @@ impl Digest {
         Ok(parsed.digest)
     }
 
-    /// Parses one canonical qualified-binary (`qb2`) digest from the beginning of `input`.
+    /// Parses one qb2 digest from the beginning of `input`.
     ///
     /// # Errors
     ///
-    /// Returns a typed material error and rejects non-digest or unsupported digest codes.
+    /// Returns a typed material error or rejects an unsupported code.
     pub fn parse_qb2(input: &[u8]) -> Result<ParsedDigest, CryptoError> {
         Self::from_parsed_material(QualifiedMaterial::parse_qb2(input)?)
     }
 
-    /// Parses exactly one canonical qualified-binary (`qb2`) digest.
+    /// Parses exactly one qb2 digest.
     ///
     /// # Errors
     ///
@@ -215,19 +200,19 @@ impl Digest {
         Ok(parsed.digest)
     }
 
-    /// Returns the validated digest algorithm.
+    /// Returns the algorithm.
     #[must_use]
     pub const fn algorithm(self) -> DigestAlgorithm {
         self.algorithm
     }
 
-    /// Returns the digest's CESR derivation code.
+    /// Returns the derivation code.
     #[must_use]
     pub const fn code(self) -> DerivationCode {
         self.algorithm.code()
     }
 
-    /// Returns the exact raw digest bytes.
+    /// Returns the raw digest bytes.
     #[must_use]
     pub const fn raw(&self) -> &[u8; DIGEST_RAW_SIZE] {
         &self.raw
@@ -237,7 +222,7 @@ impl Digest {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64(self) -> Result<String, CryptoError> {
         Ok(self.material()?.qb64()?)
     }
@@ -246,7 +231,7 @@ impl Digest {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64_bytes(self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb64_bytes()?)
     }
@@ -255,15 +240,12 @@ impl Digest {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb2(self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb2()?)
     }
 
-    /// Verifies that `serialization` hashes to this digest.
-    ///
-    /// The digest comparison is constant time. Serialization length is public and hashing time is
-    /// necessarily proportional to it.
+    /// Verifies that `serialization` hashes to this digest, comparing in constant time.
     #[must_use]
     pub fn verify(&self, serialization: &[u8]) -> bool {
         match self.algorithm {
@@ -273,14 +255,11 @@ impl Digest {
 
     /// Compares two digests as commitments to `serialization`.
     ///
-    /// Exact encoded equality succeeds immediately. Digests using the same algorithm but different
-    /// values cannot both represent the serialization. If future reference-compatible algorithms
-    /// are added, different algorithms compare equal only when both independently verify the same
-    /// bytes.
+    /// Equal digests match at once and same-algorithm unequal digests never do; different
+    /// algorithms match only when both verify `serialization`.
     ///
-    /// The pinned TypeScript fast paths accidentally compare a byte array by JavaScript object
-    /// identity/string coercion and return false even for identical `Diger` values. Rust implements
-    /// the method's documented semantic intent; this deliberate divergence is fixture-pinned.
+    /// The TypeScript fast path compares byte arrays by object identity, so it rejects identical
+    /// `Diger` values; this follows the documented intent instead.
     #[must_use]
     pub fn compare(&self, serialization: &[u8], other: &Self) -> bool {
         if self == other {

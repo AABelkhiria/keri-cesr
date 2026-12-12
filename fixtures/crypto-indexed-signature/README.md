@@ -20,14 +20,11 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/crypto_indexed_signature.mjs
 ```
 
-The generator uses deterministic public signature bytes and public verification keys. Binary fields
-ending in `_hex` are lowercase hexadecimal. `qb64` is unpadded URL-safe Base64 with its CESR hard
-and soft fields. `qb2_hex` is obtained by applying the pinned reference Base64 decoder to its own
-`qb64`, because `Indexer._bexfil` is unfinished. Successful cases cover all 16 fixed indexed
-signature codes; rejected cases record the reference error class/message and the corresponding Rust
+Inputs are deterministic public signatures and keys; `_hex` fields are lowercase hexadecimal.
+`qb2_hex` is decoded from reference qb64 because `Indexer._bexfil` is unfinished. Successful cases
+cover all 16 fixed indexed-signature codes; rejected cases record the reference error and the Rust
 error category.
 
-The fixture also pins observable reference quirks: excess raw bytes are truncated, verifier
-association is mutable and does not validate algorithms, and omitted prior indices on both-list
-P-256 codes are mishandled because those codes are absent from `IndexedBothSigCodex`. Rust rejects
-or safely normalizes those states.
+Recorded quirks: excess raw bytes are truncated, verifier association is mutable and unchecked, and
+omitted prior indices on both-list P-256 codes are mishandled because `IndexedBothSigCodex` lacks
+them. Rust rejects or normalizes these.

@@ -1,4 +1,4 @@
-//! Microbenchmarks for repeated CESR derivation-code lookup and classification.
+//! Benchmarks for repeated CESR derivation-code lookup and classification.
 
 use std::hint::black_box;
 

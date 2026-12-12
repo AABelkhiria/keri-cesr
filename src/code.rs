@@ -10,8 +10,7 @@ use crate::CesrError;
 
 /// A semantic subset of the derivation-code table.
 ///
-/// Membership mirrors the named codices exported by the pinned TypeScript reference. Codes may
-/// belong to more than one family; for example, `E` is both a general matter and a digest code.
+/// Mirrors the reference's named codices. A code may be in several, e.g. `E` is general and digest.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum CodeFamily {
@@ -31,8 +30,8 @@ pub enum CodeFamily {
 
 /// Fixed and variable sizing information for one derivation code.
 ///
-/// Values are expressed in bytes for raw/lead sizes and characters for hard, soft, and full
-/// qualified sizes. Variable-size codes have no fixed full or raw size.
+/// Raw and lead sizes are bytes; hard, soft, and full sizes are characters. Variable-size codes
+/// have no fixed full or raw size.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct CodeSize {
     hard: usize,
@@ -102,9 +101,8 @@ impl CodeSize {
 
 /// A validated CESR qualified-material derivation code.
 ///
-/// Construction is limited to [`FromStr`] and the named constants, so unsupported codes cannot be
-/// represented. All 50 codes accepted by the pinned reference table are available through
-/// [`DerivationCode::ALL`], including reserved codes without an upstream semantic name.
+/// Only [`FromStr`] and the named constants construct one, so unsupported codes are unrepresentable.
+/// [`DerivationCode::ALL`] lists all 50 reference codes, reserved ones included.
 ///
 /// ```compile_fail
 /// use keri_cesr::code::DerivationCode;
@@ -221,7 +219,7 @@ impl DerivationCode {
 
     /// Every hard code present in the pinned reference's `Matter.Sizes` table.
     ///
-    /// Order matches the TypeScript table declaration and the checked-in cross-language fixture.
+    /// Order matches the TypeScript table and the cross-language fixture.
     pub const ALL: &'static [Self] = &[
         Self::ED25519_SEED,
         Self::ED25519_NONTRANSFERABLE,
@@ -383,13 +381,12 @@ impl TryFrom<&str> for DerivationCode {
 
 /// Returns the hard-code length selected by the first qualified Base64 character.
 ///
-/// This reproduces `Matter.Hards` without allocating a 64-entry map. It does not assert that a
-/// complete supported code follows the selector; use [`DerivationCode::from_str`] for that.
+/// Reproduces `Matter.Hards` without a map. It does not check that a supported code follows; use
+/// [`DerivationCode::from_str`] for that.
 ///
 /// # Errors
 ///
-/// Returns [`CesrError::InvalidCodeCharacter`] when `selector` is not an ASCII alphanumeric CESR
-/// hard-code selector.
+/// Returns [`CesrError::InvalidCodeCharacter`] for a non-alphanumeric `selector`.
 pub fn hard_code_size(selector: u8) -> Result<usize, CesrError> {
     match selector {
         b'A'..=b'Z' | b'a'..=b'z' => Ok(1),

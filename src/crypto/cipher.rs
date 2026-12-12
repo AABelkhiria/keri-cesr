@@ -1,9 +1,7 @@
-//! Typed X25519 encrypters, decrypters, and CESR-qualified ciphertext material.
+//! X25519 sealed-box encrypters, decrypters, and CESR-qualified ciphertext.
 //!
-//! The pinned TypeScript `Cipher` supports the two fixed X25519 sealed-box ciphertext codes used
-//! to wrap qualified signing seeds and salts. This module models those payload forms explicitly,
-//! provides anonymous sealed-box encryption for a validated X25519 recipient key, and recovers
-//! the wrapped [`Signer`] or [`Salt`] through a secret-owning [`Decrypter`].
+//! Ciphertext wraps a qualified signing seed (`P`) or salt (`1AAH`); a [`Decrypter`] recovers
+//! the [`Signer`] or [`Salt`].
 
 use std::{fmt, str::FromStr};
 
@@ -44,18 +42,18 @@ pub const SEED_CIPHERTEXT_RAW_SIZE: usize = 92;
 /// Raw byte width of ciphertext wrapping a 24-character qualified salt.
 pub const SALT_CIPHERTEXT_RAW_SIZE: usize = 72;
 
-/// The qualified plaintext form carried by a supported ciphertext.
+/// Qualified plaintext form carried by a ciphertext.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum CiphertextKind {
-    /// An X25519 sealed-box ciphertext wrapping qualified signing-seed material (`P`).
+    /// Sealed qualified signing seed (`P`).
     QualifiedSeed,
-    /// An X25519 sealed-box ciphertext wrapping qualified salt material (`1AAH`).
+    /// Sealed qualified salt (`1AAH`).
     QualifiedSalt,
 }
 
 impl CiphertextKind {
-    /// Returns the CESR derivation code for this ciphertext form.
+    /// CESR derivation code of this form.
     #[must_use]
     pub const fn code(self) -> DerivationCode {
         match self {
@@ -64,7 +62,7 @@ impl CiphertextKind {
         }
     }
 
-    /// Returns the exact raw ciphertext width selected by this form.
+    /// Raw ciphertext width of this form.
     #[must_use]
     pub const fn raw_size(self) -> usize {
         match self {
@@ -101,12 +99,9 @@ impl CiphertextBytes {
     }
 }
 
-/// One immutable, CESR-qualified ciphertext.
+/// CESR-qualified ciphertext of a validated kind and exact width.
 ///
-/// Construction validates the ciphertext kind and exact raw width. Encoded constructors enforce
-/// canonical CESR spelling and whole-input consumption, while prefix parsers report the boundary
-/// of one ciphertext in a stream. Ciphertext is non-secret public transport material and may be
-/// cloned, but debug output omits its bytes because it normally carries encrypted secrets.
+/// Debug output omits the bytes because they normally carry encrypted secrets.
 ///
 /// ```
 /// use keri_cesr::crypto::cipher::{Ciphertext, CiphertextKind, SALT_CIPHERTEXT_RAW_SIZE};
@@ -145,12 +140,10 @@ pub struct ParsedCiphertext {
     consumed: usize,
 }
 
-/// One immutable X25519 public key for anonymous sealed-box encryption.
+/// X25519 public key for anonymous sealed-box encryption.
 ///
-/// Raw construction rejects non-contributory X25519 points. An Ed25519 verification key can be
-/// converted through its Edwards point, matching libsodium and the pinned TypeScript reference.
-/// Encryption accepts typed salts or strictly validated qualified Ed25519 seeds and returns a
-/// [`Ciphertext`] whose CESR code records the plaintext kind.
+/// Rejects non-contributory points. Ed25519 verification keys convert through their Edwards
+/// point, as in libsodium and the pinned TypeScript reference.
 ///
 /// ```
 /// use keri_cesr::crypto::{
@@ -169,7 +162,7 @@ pub struct ParsedCiphertext {
 /// # }
 /// ```
 ///
-/// Plaintext kind cannot be omitted or selected with a boolean/string mode:
+/// The plaintext kind cannot be omitted:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::cipher::Encrypter;
@@ -237,15 +230,12 @@ impl Encrypter {
         )?)
     }
 
-    /// Converts an Ed25519 public verification key to X25519.
-    ///
-    /// Transferability does not affect the conversion because both Ed25519 verifier codes carry
-    /// the same point format.
+    /// Converts an Ed25519 verification key to X25519, ignoring transferability.
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::UnsupportedEncryptionKey`] for a P-256 verifier or
-    /// [`CryptoError::InvalidEncryptionKey`] if conversion yields a non-contributory point.
+    /// Returns [`CryptoError::UnsupportedEncryptionKey`] for P-256 or
+    /// [`CryptoError::InvalidEncryptionKey`] for a non-contributory point.
     pub fn from_verification_key(verifier: &VerificationKey) -> Result<Self, CryptoError> {
         Self::from_raw(&verifier.x25519_public_bytes()?)
     }
@@ -338,7 +328,7 @@ impl Encrypter {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64(&self) -> Result<String, CryptoError> {
         Ok(self.material()?.qb64()?)
     }
@@ -347,7 +337,7 @@ impl Encrypter {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64_bytes(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb64_bytes()?)
     }
@@ -356,29 +346,27 @@ impl Encrypter {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb2(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb2()?)
     }
 
-    /// Checks whether a canonical qualified Ed25519 seed derives this encryption key.
+    /// Checks in constant time whether a qualified Ed25519 seed derives this key.
     ///
-    /// The public-key comparison is constant-time. The caller retains responsibility for clearing
-    /// its seed input after use.
+    /// The caller must clear its seed.
     ///
     /// # Errors
     ///
-    /// Returns a typed CESR or signing-seed error for malformed, noncanonical, or wrong-code input.
+    /// Returns a typed CESR or signing-seed error for invalid input.
     pub fn matches_seed_qb64(&self, seed_qb64: &[u8]) -> Result<bool, CryptoError> {
         let signer = Signer::from_qb64_bytes(seed_qb64, KeyTransferability::Transferable)?;
         let candidate = Self::from_verification_key(signer.verifier())?;
         Ok(bool::from(self.raw.ct_eq(&candidate.raw)))
     }
 
-    /// Encrypts one canonical qualified Ed25519 seed in a libsodium-compatible sealed box.
+    /// Seals a qualified Ed25519 seed with a fresh ephemeral key.
     ///
-    /// Each call obtains a fresh ephemeral secret from the operating-system CSPRNG. The caller
-    /// retains responsibility for clearing its seed input after use.
+    /// The caller must clear its seed.
     ///
     /// # Errors
     ///
@@ -388,15 +376,10 @@ impl Encrypter {
         self.encrypt(CiphertextKind::QualifiedSeed, seed_qb64)
     }
 
-    /// Encrypts one private signer's qualified seed in a libsodium-compatible sealed box.
+    /// Seals a signer's qualified seed with a fresh ephemeral key.
     ///
-    /// This is the sealing a key manager does before storing a private key. It takes the signer
-    /// rather than its seed because [`Signer`] deliberately exposes none: the seed is materialized
-    /// inside this crate, sealed, and zeroized, so it never crosses a crate boundary. The
-    /// ciphertext is byte-compatible with the reference's `encrypter.encrypt(null, signer)`, which
-    /// seals the same qualified seed.
-    ///
-    /// Each call obtains a fresh ephemeral secret from the operating-system CSPRNG.
+    /// Takes the signer because [`Signer`] never exposes its seed outside this crate. Matches the
+    /// reference's `encrypter.encrypt(null, signer)`.
     ///
     /// # Errors
     ///
@@ -406,9 +389,7 @@ impl Encrypter {
         self.encrypt(CiphertextKind::QualifiedSeed, plaintext.as_ref())
     }
 
-    /// Encrypts one validated 128-bit salt in a libsodium-compatible sealed box.
-    ///
-    /// Each call obtains a fresh ephemeral secret from the operating-system CSPRNG.
+    /// Seals a 128-bit salt with a fresh ephemeral key.
     ///
     /// # Errors
     ///
@@ -477,8 +458,7 @@ impl Encrypter {
         }
         let raw = <[u8; X25519_PUBLIC_KEY_SIZE]>::try_from(material.raw())
             .map_err(|_| CryptoError::InvalidEncryptionKey { algorithm: "X25519" })?;
-        // `PublicKey::from_bytes` rejects non-contributory keys, so no separate scalar probe is
-        // needed here.
+        // `from_bytes` rejects non-contributory keys.
         let key =
             X25519PublicKey::from_bytes(raw).map_err(|_| CryptoError::InvalidEncryptionKey { algorithm: "X25519" })?;
         Ok(ParsedEncrypter {
@@ -605,18 +585,16 @@ impl Ciphertext {
     ///
     /// # Errors
     ///
-    /// Returns a typed truncation error for short input and a trailing-material error for long
-    /// input.
+    /// Returns a typed truncation or trailing-material error.
     pub fn from_raw(kind: CiphertextKind, input: &[u8]) -> Result<Self, CryptoError> {
         let parsed = Self::parse_raw_prefix(kind, input)?;
         reject_trailing("ciphertext raw material", input.len(), parsed.consumed)?;
         Ok(parsed.ciphertext)
     }
 
-    /// Infers the ciphertext kind from an exact supported raw width.
+    /// Infers the kind from the raw width.
     ///
-    /// This safely replaces the pinned constructor's raw-length inference, which accidentally
-    /// classifies a 92-byte seed ciphertext as a salt ciphertext and truncates it.
+    /// The pinned reference misreads a 92-byte seed ciphertext as a truncated salt ciphertext.
     ///
     /// # Errors
     ///
@@ -703,7 +681,7 @@ impl Ciphertext {
         Ok(parsed.ciphertext)
     }
 
-    /// Returns the qualified plaintext form carried by this ciphertext.
+    /// Qualified plaintext form carried.
     #[must_use]
     pub const fn kind(&self) -> CiphertextKind {
         self.kind
@@ -725,7 +703,7 @@ impl Ciphertext {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64(&self) -> Result<String, CryptoError> {
         Ok(self.material()?.qb64()?)
     }
@@ -734,7 +712,7 @@ impl Ciphertext {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64_bytes(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb64_bytes()?)
     }
@@ -743,7 +721,7 @@ impl Ciphertext {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb2(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb2()?)
     }
@@ -814,19 +792,13 @@ impl fmt::Display for Ciphertext {
     }
 }
 
-/// One secret X25519 private key for opening anonymous sealed boxes.
+/// X25519 private key (`O`) for opening anonymous sealed boxes.
 ///
-/// The key is qualified CESR material with the private-decryption code `O`. It can be constructed
-/// from strict raw, qb64, qb64-byte, or qb2 material, or derived from an Ed25519 [`Signer`] with
-/// the exact libsodium seed-to-Curve25519 conversion. Typed [`Decrypter::decrypt_seed`] and
-/// [`Decrypter::decrypt_salt`] operations replace the pinned reference's nullable, code-dispatched
-/// `decrypt`, so a caller states which secret kind it expects and receives the already validated
-/// secret-owning type.
+/// [`Decrypter::decrypt_seed`] and [`Decrypter::decrypt_salt`] replace the reference's
+/// code-dispatched `decrypt`, so the caller names the secret kind it expects.
 ///
-/// The decrypter is deliberately not `Clone`, exposes no raw bytes, redacts `Debug`, and zeroizes
-/// its owned key material on drop. Qualified exports use explicit `expose_` methods returning
-/// [`Zeroizing`] buffers because encrypted key-state workflows must persist qualified private-key
-/// material.
+/// Not `Clone`, redacts `Debug`, and zeroizes on drop. `expose_` methods return [`Zeroizing`]
+/// buffers for persisting the key.
 ///
 /// ```
 /// use keri_cesr::crypto::{
@@ -848,7 +820,7 @@ impl fmt::Display for Ciphertext {
 /// # }
 /// ```
 ///
-/// Secret decryption keys cannot be duplicated through `Clone`:
+/// A decrypter cannot be cloned:
 ///
 /// ```compile_fail
 /// fn require_clone<T: Clone>() {}
@@ -888,7 +860,7 @@ impl ParsedDecrypter {
 impl Decrypter {
     /// Constructs one decrypter from exactly 32 raw X25519 private-key bytes.
     ///
-    /// The caller's buffer is not erased; it must be cleared by its owner after use.
+    /// The caller must clear its buffer.
     ///
     /// # Errors
     ///
@@ -912,11 +884,10 @@ impl Decrypter {
         )?)
     }
 
-    /// Derives the X25519 private key belonging to an Ed25519 signer's seed.
+    /// Derives the X25519 private key of an Ed25519 signer, as libsodium's
+    /// `crypto_sign_ed25519_sk_to_curve25519` does.
     ///
-    /// The conversion hashes the seed with SHA-512 and clamps the first half, matching
-    /// libsodium's `crypto_sign_ed25519_sk_to_curve25519` byte-for-byte, so the derived key opens
-    /// sealed boxes addressed to [`Encrypter::from_verification_key`] of the same signer.
+    /// It opens boxes sealed by [`Encrypter::from_verification_key`] of the same signer.
     #[must_use]
     pub fn from_signer(signer: &Signer) -> Self {
         let raw = signer.to_x25519_private_bytes();
@@ -996,7 +967,7 @@ impl Decrypter {
         Ok(parsed.decrypter)
     }
 
-    /// Returns the X25519 private-key derivation code (`O`) without exposing key bytes.
+    /// Returns the X25519 private-key derivation code (`O`).
     #[must_use]
     pub const fn code(&self) -> DerivationCode {
         DerivationCode::X25519_PRIVATE
@@ -1006,7 +977,7 @@ impl Decrypter {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn expose_qb64(&self) -> Result<Zeroizing<String>, CryptoError> {
         Ok(Zeroizing::new(self.material()?.qb64()?))
     }
@@ -1015,7 +986,7 @@ impl Decrypter {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn expose_qb64_bytes(&self) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
         Ok(Zeroizing::new(self.material()?.qb64_bytes()?))
     }
@@ -1024,21 +995,19 @@ impl Decrypter {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn expose_qb2(&self) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
         Ok(Zeroizing::new(self.material()?.qb2()?))
     }
 
-    /// Opens a seed sealed box and reconstructs the wrapped Ed25519 signer.
+    /// Opens a seed sealed box and reconstructs the Ed25519 signer.
     ///
-    /// `transferability` selects the derived verifier's code exactly as the pinned reference's
-    /// `transferable` argument does; the wrapped seed itself does not record it.
+    /// The seed does not record `transferability`; it plays the reference's `transferable` role.
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::CiphertextKindMismatch`] when `ciphertext` does not carry the seed
-    /// code `P`, and otherwise the deliberately detail-free
-    /// [`CryptoError::DecryptionFailed`] for any authentication or recovered-plaintext failure.
+    /// Returns [`CryptoError::CiphertextKindMismatch`] unless the code is `P`, otherwise
+    /// [`CryptoError::DecryptionFailed`] for any failure.
     pub fn decrypt_seed(
         &self,
         ciphertext: &Ciphertext,
@@ -1050,16 +1019,14 @@ impl Decrypter {
         })
     }
 
-    /// Opens a salt sealed box and reconstructs the wrapped key-derivation salt.
+    /// Opens a salt sealed box and reconstructs the salt.
     ///
-    /// `tier` assigns the recovered salt's security tier explicitly; the wrapped salt does not
-    /// record one, and the pinned reference silently applies its default low tier.
+    /// The salt does not record `tier`; the reference silently assumes the low tier.
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::CiphertextKindMismatch`] when `ciphertext` does not carry the salt
-    /// code `1AAH`, and otherwise the deliberately detail-free
-    /// [`CryptoError::DecryptionFailed`] for any authentication or recovered-plaintext failure.
+    /// Returns [`CryptoError::CiphertextKindMismatch`] unless the code is `1AAH`, otherwise
+    /// [`CryptoError::DecryptionFailed`] for any failure.
     pub fn decrypt_salt(&self, ciphertext: &Ciphertext, tier: SecurityTier) -> Result<Salt, CryptoError> {
         let plaintext = self.open(CiphertextKind::QualifiedSalt, ciphertext)?;
         Salt::from_qb64_bytes(plaintext.as_bytes(), tier).map_err(|_| CryptoError::DecryptionFailed {
@@ -1346,9 +1313,7 @@ mod tests {
 
     #[test]
     fn a_signer_seals_without_its_seed_leaving_the_crate() -> Result<(), CryptoError> {
-        // A key manager stores a private key by sealing it. `Signer` exposes no seed, so the
-        // sealing has to happen here; this proves it seals exactly the qualified seed the
-        // reference seals, by sealing the same signer both ways and opening both.
+        // Sealing the signer must seal the same qualified seed as the reference.
         let recipient = Signer::from_seed(&CRYPT_SEED, KeyTransferability::Transferable)?;
         let encrypter = Encrypter::from_verification_key(recipient.verifier())?;
         let decrypter = Decrypter::from_signer(&recipient);
@@ -1359,14 +1324,13 @@ mod tests {
         assert_eq!(opened.verifier().qb64()?, signer.verifier().qb64()?);
         assert_eq!(sealed.kind(), CiphertextKind::QualifiedSeed);
 
-        // The same signer sealed through the seed-taking method opens to the same key, so the two
-        // paths agree on the plaintext even though the ciphertexts differ by their ephemeral key.
+        // The seed-taking path opens to the same key.
         let seed = signer.expose_qualified_seed_bytes()?;
         let also_sealed = encrypter.encrypt_seed_qb64(seed.as_ref())?;
         let also_opened = decrypter.decrypt_seed(&also_sealed, KeyTransferability::Transferable)?;
         assert_eq!(also_opened.verifier().qb64()?, signer.verifier().qb64()?);
 
-        // A non-transferable signer seals the same way; transferability is not in the seed.
+        // Transferability is not in the seed.
         let non_transferable = Signer::from_seed(&REFERENCE_SALT_RAW.repeat(2), KeyTransferability::NonTransferable)?;
         let sealed = encrypter.encrypt_signer(&non_transferable)?;
         let opened = decrypter.decrypt_seed(&sealed, KeyTransferability::NonTransferable)?;
@@ -1590,7 +1554,7 @@ mod tests {
             Err(CryptoError::DecryptionFailed { .. })
         ));
 
-        // A sealed box that authenticates but wraps non-seed plaintext must fail identically.
+        // An authentic box with non-seed plaintext fails identically.
         let recipient = Signer::from_seed(&CRYPT_SEED, KeyTransferability::Transferable)?;
         let encrypter = Encrypter::from_verification_key(recipient.verifier())?;
         let wrong_shape = encrypter.encrypt_with_ephemeral_secret(

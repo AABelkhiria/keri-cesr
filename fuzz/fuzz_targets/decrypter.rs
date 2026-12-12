@@ -22,8 +22,8 @@ fuzz_target!(|data: &[u8]| {
         let _ = Decrypter::from_qb64(text);
     }
 
-    // Hostile ciphertexts against a fixed key must fail or succeed without panicking, and every
-    // recovered secret must come from an authenticated, exactly shaped sealed box.
+    // Hostile ciphertexts must not panic; any recovered secret comes from an authenticated,
+    // exactly shaped sealed box.
     if let Ok(decrypter) = Decrypter::from_raw(&FIXED_PRIVATE_KEY) {
         for kind in [CiphertextKind::QualifiedSeed, CiphertextKind::QualifiedSalt] {
             if let Ok(ciphertext) = Ciphertext::from_raw(kind, data) {

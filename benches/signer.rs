@@ -1,4 +1,4 @@
-//! Microbenchmarks for secret-key construction and deterministic Ed25519 signing.
+//! Benchmarks for secret-key construction and deterministic Ed25519 signing.
 
 use std::hint::black_box;
 

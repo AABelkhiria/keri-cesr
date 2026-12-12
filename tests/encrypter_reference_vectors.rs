@@ -1,4 +1,4 @@
-//! Exact encrypter and Rust-to-TypeScript sealed-box interoperability fixtures.
+//! Encrypter and Rust-to-TypeScript sealed-box fixtures.
 
 #![cfg(feature = "crypto")]
 

@@ -1,9 +1,7 @@
 //! Secret key-derivation salts and deterministic signer derivation.
 //!
-//! The pinned TypeScript `Salter` uses Argon2id v1.3 with one lane and fixed temporary, low,
-//! medium, and high cost profiles. This module preserves those parameters while making the
-//! profile explicit, bounding path input, reserving KDF memory fallibly, and zeroizing salt,
-//! derived seed, and Argon2 working memory.
+//! Matches the reference `Salter`: Argon2id v1.3, one lane, and its four cost profiles. KDF
+//! memory is reserved fallibly, and the salt, derived seed, and Argon2 memory are zeroized.
 
 use std::{error::Error, fmt};
 
@@ -21,14 +19,10 @@ use crate::crypto::{
     verifier::KeyTransferability,
 };
 
-/// Raw byte width of the pinned 128-bit key-derivation salt.
+/// Raw byte width of a 128-bit salt.
 pub const SALT_SIZE: usize = 16;
 
-/// Maximum accepted deterministic derivation-path length in UTF-8 bytes.
-///
-/// Derivation paths used by signify-ts are short labels and numeric components. The explicit
-/// ceiling bounds hashing work on caller-controlled text while remaining far above all pinned
-/// reference uses.
+/// Maximum derivation-path length in UTF-8 bytes; bounds hashing work on caller input.
 pub const MAX_DERIVATION_PATH_BYTES: usize = 4_096;
 
 const ARGON2ID_NAME: &str = "Argon2id v1.3";
@@ -36,7 +30,7 @@ const ARGON2_PARALLELISM: u32 = 1;
 
 type SecretSourceError = Box<dyn Error + Send + Sync>;
 
-/// Standard security tiers defined by the pinned signify-ts reference.
+/// Standard security tiers.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum SecurityTier {
@@ -49,21 +43,20 @@ pub enum SecurityTier {
     High,
 }
 
-/// Complete Argon2id cost profile used for deterministic signer derivation.
+/// Argon2id cost profile for signer derivation.
 ///
-/// `Temporary` exists only for deterministic tests and low-cost ephemeral tooling. Production
-/// callers should use a standard tier.
+/// `Temporary` is for tests and ephemeral tooling only.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum KeyDerivationProfile {
     /// Insecure test profile: one iteration and 8 KiB of memory.
     Temporary,
-    /// One of the standard signify-ts security tiers.
+    /// A standard security tier.
     Standard(SecurityTier),
 }
 
 impl KeyDerivationProfile {
-    /// Returns the exact Argon2 iteration count used by the pinned reference.
+    /// Returns the Argon2 iteration count.
     #[must_use]
     pub const fn iterations(self) -> u32 {
         match self {
@@ -74,7 +67,7 @@ impl KeyDerivationProfile {
         }
     }
 
-    /// Returns the exact Argon2 memory cost in kibibytes.
+    /// Returns the Argon2 memory cost in KiB.
     #[must_use]
     pub const fn memory_kibibytes(self) -> u32 {
         match self {
@@ -92,12 +85,11 @@ impl From<SecurityTier> for KeyDerivationProfile {
     }
 }
 
-/// A non-cloneable, redacted 128-bit salt for deterministic private-key derivation.
+/// A redacted 128-bit salt for deterministic key derivation.
 ///
-/// The salt is treated as secret because clients such as signify-ts commonly derive it from a
-/// passcode. It does not implement `Clone`, equality, `Display`, or serialization. Explicit CESR
-/// export methods return zeroizing buffers so callers can persist or encrypt the value when
-/// required. Borrowed constructor input remains the caller's responsibility.
+/// Secret because clients often derive it from a passcode: not `Clone`, comparable, displayable,
+/// or serializable. Export methods return zeroizing buffers; borrowed input is the caller's to
+/// clear.
 ///
 /// ```
 /// use keri_cesr::crypto::{
@@ -118,7 +110,7 @@ impl From<SecurityTier> for KeyDerivationProfile {
 /// # }
 /// ```
 ///
-/// Secret state cannot be assembled or accessed directly:
+/// Fields are private:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::salt::{Salt, SecurityTier};
@@ -127,7 +119,7 @@ impl From<SecurityTier> for KeyDerivationProfile {
 /// let leaked = salt.raw;
 /// ```
 ///
-/// Salt values cannot be cloned accidentally:
+/// Salts are not `Clone`:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::salt::{Salt, SecurityTier};
@@ -150,7 +142,7 @@ pub struct ParsedSalt {
 }
 
 impl ParsedSalt {
-    /// Returns the parsed salt by reference without exposing its raw bytes.
+    /// Returns the parsed salt.
     #[must_use]
     pub const fn salt(&self) -> &Salt {
         &self.salt
@@ -162,7 +154,7 @@ impl ParsedSalt {
         self.consumed
     }
 
-    /// Separates the salt from its consumed input length.
+    /// Returns the salt and consumed length.
     #[must_use]
     pub fn into_parts(self) -> (Salt, usize) {
         (self.salt, self.consumed)
@@ -174,7 +166,7 @@ impl Salt {
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::EntropyUnavailable`] if the operating system cannot fill the salt.
+    /// Returns [`CryptoError::EntropyUnavailable`] if the CSPRNG fails.
     pub fn generate(tier: SecurityTier) -> Result<Self, CryptoError> {
         Self::generate_with(tier, |salt| {
             getrandom::fill(salt).map_err(|source| Box::new(source) as SecretSourceError)
@@ -185,7 +177,7 @@ impl Salt {
     ///
     /// # Errors
     ///
-    /// Returns a typed truncation or trailing-material error unless `input` is exactly 16 bytes.
+    /// Returns a typed error unless `input` is exactly 16 bytes.
     pub fn from_raw(input: &[u8], tier: SecurityTier) -> Result<Self, CryptoError> {
         let parsed = Self::parse_raw_prefix(input, tier)?;
         reject_trailing("key-derivation salt", input.len(), parsed.consumed)?;
@@ -204,7 +196,7 @@ impl Salt {
         )
     }
 
-    /// Parses one canonical qb64 salt from the beginning of `input`.
+    /// Parses one qb64 salt from the beginning of `input`.
     ///
     /// # Errors
     ///
@@ -213,7 +205,7 @@ impl Salt {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64(input)?, tier)
     }
 
-    /// Parses exactly one canonical qb64 salt.
+    /// Parses exactly one qb64 salt.
     ///
     /// # Errors
     ///
@@ -233,7 +225,7 @@ impl Salt {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64_bytes(input)?, tier)
     }
 
-    /// Parses exactly one UTF-8 qb64 salt from bytes.
+    /// Parses exactly one UTF-8 qb64 salt.
     ///
     /// # Errors
     ///
@@ -248,7 +240,7 @@ impl Salt {
         Ok(parsed.salt)
     }
 
-    /// Parses one canonical qualified-binary (`qb2`) salt from the input prefix.
+    /// Parses one qb2 salt from the beginning of `input`.
     ///
     /// # Errors
     ///
@@ -257,7 +249,7 @@ impl Salt {
         Self::from_parsed_material(QualifiedMaterial::parse_qb2(input)?, tier)
     }
 
-    /// Parses exactly one canonical qualified-binary (`qb2`) salt.
+    /// Parses exactly one qb2 salt.
     ///
     /// # Errors
     ///
@@ -268,21 +260,21 @@ impl Salt {
         Ok(parsed.salt)
     }
 
-    /// Returns the salt's fixed CESR derivation code.
+    /// Returns the derivation code.
     #[must_use]
     pub const fn code(&self) -> DerivationCode {
         DerivationCode::SALT_128
     }
 
-    /// Returns the default standard derivation tier stored with this salt.
+    /// Returns the stored default tier.
     #[must_use]
     pub const fn tier(&self) -> SecurityTier {
         self.tier
     }
 
-    /// Explicitly exports canonical qb64 salt text in an owned zeroizing buffer.
+    /// Exports qb64 salt text in a zeroizing buffer.
     ///
-    /// The returned text contains secret-equivalent passcode material and must not be logged.
+    /// The text is passcode-equivalent; never log it.
     ///
     /// # Errors
     ///
@@ -291,7 +283,7 @@ impl Salt {
         Ok(Zeroizing::new(self.qualified()?.qb64()?))
     }
 
-    /// Explicitly exports canonical qb64 salt bytes in an owned zeroizing buffer.
+    /// Exports qb64 salt bytes in a zeroizing buffer.
     ///
     /// # Errors
     ///
@@ -300,7 +292,7 @@ impl Salt {
         Ok(Zeroizing::new(self.qualified()?.qb64_bytes()?))
     }
 
-    /// Explicitly exports canonical qualified-binary salt bytes in an owned zeroizing buffer.
+    /// Exports qb2 salt bytes in a zeroizing buffer.
     ///
     /// # Errors
     ///
@@ -309,24 +301,21 @@ impl Salt {
         Ok(Zeroizing::new(self.qualified()?.qb2()?))
     }
 
-    /// Derives an Ed25519 signer using this salt's stored standard tier.
-    ///
-    /// The path is encoded as UTF-8 exactly as in the pinned reference.
+    /// Derives an Ed25519 signer from the UTF-8 `path` with the stored tier.
     ///
     /// # Errors
     ///
-    /// Returns a typed path-bound, memory-allocation, Argon2, or signer-construction error.
+    /// Returns a typed path-bound, allocation, Argon2, or signer-construction error.
     pub fn derive_signer(&self, path: &str, transferability: KeyTransferability) -> Result<Signer, CryptoError> {
         self.derive_signer_with_profile(path, transferability, self.tier.into())
     }
 
-    /// Derives an Ed25519 signer using an explicit standard or temporary profile.
+    /// Derives an Ed25519 signer with an explicit profile.
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::DerivationPathTooLong`] above
-    /// [`MAX_DERIVATION_PATH_BYTES`], a typed allocation failure when the selected memory cannot
-    /// be reserved, a source-preserving Argon2 failure, or a signer-construction error.
+    /// Returns [`CryptoError::DerivationPathTooLong`] above [`MAX_DERIVATION_PATH_BYTES`], or a
+    /// typed allocation, Argon2, or signer-construction error.
     pub fn derive_signer_with_profile(
         &self,
         path: &str,

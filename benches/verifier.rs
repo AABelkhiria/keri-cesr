@@ -1,4 +1,4 @@
-//! Microbenchmarks for public-key parsing and detached-signature verification.
+//! Benchmarks for public-key parsing and detached-signature verification.
 
 use std::hint::black_box;
 

@@ -1,9 +1,7 @@
-//! Canonical CESR material for self-addressing-data paths.
+//! CESR self-addressing-data paths (the reference's `Pather`).
 //!
-//! The pinned TypeScript reference calls this material `Pather`. A path is encoded as Base64 text
-//! beginning with `-`; each subsequent `-` separates one field label or numeric ordinal. The Rust
-//! API models components explicitly and composes [`Base64Text`] instead of reproducing the
-//! reference's inheritance hierarchy.
+//! A path is Base64 text starting with `-`; each `-` separates a field label or numeric ordinal.
+//! It composes [`Base64Text`].
 
 use std::{fmt, str::FromStr};
 
@@ -13,28 +11,22 @@ use crate::{
     code::DerivationCode,
 };
 
-/// Largest component count accepted in one SAD path.
-///
-/// The bound limits pointer and per-component allocation independently of the shared Base64-text
-/// byte ceiling.
+/// Largest component count in one SAD path; bounds allocation independently of the byte limit.
 pub const MAX_SAD_PATH_COMPONENTS: usize = 4_096;
 
-/// One validated component in a self-addressing-data path.
+/// One SAD path component: a field label, a numeric ordinal, or an empty identity step.
 ///
-/// Components are nonnumeric field labels, numeric ordinals, or empty identity steps. Ordinals
-/// retain their original decimal spelling when parsed, so accepted material re-encodes byte-for-
-/// byte even when it uses leading zeroes. `-` is rejected because the separator-based wire syntax
-/// cannot preserve it inside one component.
+/// Ordinals keep their parsed spelling, so leading zeroes re-encode byte-for-byte. `-` is
+/// rejected because it is the separator.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct PathComponent {
     text: String,
     ordinal: Option<usize>,
 }
 
-/// A validated self-addressing-data path encoded as CESR Base64-text material.
+/// A self-addressing-data path encoded as CESR Base64 text.
 ///
-/// The empty component sequence is the root path and encodes from text `-` as qb64 `6AABAAA-`.
-/// Qualified Base64 bytes are the attachment-path representation consumed by later KERI framing.
+/// The root path has no components and encodes text `-` as qb64 `6AABAAA-`.
 ///
 /// ```
 /// use keri_cesr::{CesrError, path::SadPath};
@@ -64,8 +56,7 @@ impl PathComponent {
     ///
     /// # Errors
     ///
-    /// Returns a typed error when `label` is empty, contains a byte outside the unpadded URL-safe
-    /// Base64 alphabet, contains the `-` path separator, or consists only of decimal digits.
+    /// Rejects an empty, non-Base64, all-digit, or `-`-containing label.
     pub fn field(label: &str) -> Result<Self, CesrError> {
         let component = Self::parse_at(label, 0)?;
         if component.ordinal.is_some() || component.is_current() {
@@ -78,7 +69,7 @@ impl PathComponent {
         }
     }
 
-    /// Constructs a numeric ordinal component with canonical decimal spelling.
+    /// Constructs an ordinal component with canonical decimal spelling.
     #[must_use]
     pub fn ordinal_value(ordinal: usize) -> Self {
         Self {
@@ -87,7 +78,7 @@ impl PathComponent {
         }
     }
 
-    /// Constructs an empty identity component that leaves the current value unchanged.
+    /// Constructs an empty identity component.
     #[must_use]
     pub const fn current() -> Self {
         Self {
@@ -96,29 +87,28 @@ impl PathComponent {
         }
     }
 
-    /// Parses a field label or numeric ordinal from canonical component text.
+    /// Parses a field label or ordinal; empty input is an identity component.
     ///
     /// # Errors
     ///
-    /// Empty input constructs an identity component. Returns a typed error for a
-    /// separator-containing, non-Base64, or overflowing component.
+    /// Rejects a separator-containing, non-Base64, or overflowing component.
     pub fn parse(input: &str) -> Result<Self, CesrError> {
         Self::parse_at(input, 0)
     }
 
-    /// Returns the exact component text used by the path encoding.
+    /// Returns the component text.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.text
     }
 
-    /// Returns the numeric ordinal, or `None` for a field-label component.
+    /// Returns the ordinal, or `None` for a field label.
     #[must_use]
     pub const fn ordinal(&self) -> Option<usize> {
         self.ordinal
     }
 
-    /// Returns whether this component selects an ordered field by name.
+    /// Returns whether this is a field label.
     #[must_use]
     pub const fn is_field(&self) -> bool {
         self.ordinal.is_none() && !self.text.is_empty()
@@ -214,7 +204,7 @@ impl ParsedSadPath {
         self.consumed
     }
 
-    /// Separates the parsed path from its consumed input length.
+    /// Returns the path and consumed length.
     #[must_use]
     pub fn into_parts(self) -> (SadPath, usize) {
         (self.value, self.consumed)
@@ -226,8 +216,7 @@ impl SadPath {
     ///
     /// # Errors
     ///
-    /// Returns a typed length or material error when the complete encoded path exceeds the shared
-    /// Base64-text bound.
+    /// Returns a typed error when the encoded path exceeds the Base64-text bound.
     pub fn new(components: Vec<PathComponent>) -> Result<Self, CesrError> {
         validate_components(&components)?;
         let encoded = encode_components(&components)?;
@@ -235,12 +224,11 @@ impl SadPath {
         Ok(Self { text, components })
     }
 
-    /// Parses and constructs a path from field-label or ordinal strings.
+    /// Constructs a path from strings; numeric strings become ordinals, others field labels.
     ///
     /// # Errors
     ///
-    /// Returns a typed component, size, or material error. Numeric strings become ordinal
-    /// components; other strings become field labels.
+    /// Returns a typed component, size, or material error.
     pub fn from_components<I, S>(components: I) -> Result<Self, CesrError>
     where
         I: IntoIterator<Item = S>,
@@ -265,18 +253,18 @@ impl SadPath {
     /// # Errors
     ///
     /// Rejects text without a leading `-`, an ambiguous leading identity component, invalid
-    /// component bytes, numeric overflow, and shared Base64-text failures.
+    /// components, overflow, and Base64-text failures.
     pub fn from_text(input: &str) -> Result<Self, CesrError> {
         let components = decode_components(input)?;
         let text = Base64Text::new(input)?;
         Ok(Self { text, components })
     }
 
-    /// Constructs a path from exact raw bytes and a Base64-text derivation code.
+    /// Constructs a path from raw bytes and a Base64-text derivation code.
     ///
     /// # Errors
     ///
-    /// Returns a typed material error or rejects decoded text that is not a canonical SAD path.
+    /// Returns a typed material error or rejects a non-canonical SAD path.
     pub fn from_raw(code: DerivationCode, raw: &[u8]) -> Result<Self, CesrError> {
         Self::from_base64_text(Base64Text::from_raw(code, raw)?)
     }
@@ -363,8 +351,7 @@ impl SadPath {
     ///
     /// # Errors
     ///
-    /// Returns a typed size or material error if concatenating the component sequences exceeds the
-    /// path bound.
+    /// Returns a typed error if the joined path exceeds the bound.
     pub fn root(&self, root: &Self) -> Result<Self, CesrError> {
         let capacity = root
             .components
@@ -379,10 +366,7 @@ impl SadPath {
         Self::new(components)
     }
 
-    /// Returns a path with `root` removed when it is a component-boundary prefix.
-    ///
-    /// A nonmatching root leaves the path unchanged. Equal components are removed only when they
-    /// form a true prefix.
+    /// Removes `root` when it is a component-boundary prefix; otherwise returns the path unchanged.
     ///
     /// # Errors
     ///
@@ -395,17 +379,14 @@ impl SadPath {
         Self::new(remaining.to_vec())
     }
 
-    /// Resolves this path with caller-defined traversal over a SAD representation.
+    /// Resolves this path by calling `step` with the current value and each component.
     ///
-    /// `step` receives the current value and each validated component. Implementations over an
-    /// ordered map should treat an ordinal as insertion-order selection; implementations over a
-    /// sequence should treat it as an element index. This closure boundary keeps CESR independent
-    /// of any JSON library or event representation.
+    /// On an ordered map an ordinal selects by insertion order; on a sequence it is an index.
+    /// The closure keeps CESR independent of any JSON library.
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError::PathResolutionFailed`] with the component position when `step` returns
-    /// `None`.
+    /// Returns [`CesrError::PathResolutionFailed`] at the component where `step` returns `None`.
     pub fn resolve<'a, T, F>(&self, root: &'a T, mut step: F) -> Result<&'a T, CesrError>
     where
         F: FnMut(&'a T, &PathComponent) -> Option<&'a T>,
@@ -451,7 +432,7 @@ impl SadPath {
     ///
     /// # Errors
     ///
-    /// Returns a typed length error only if a private Base64-text invariant regresses.
+    /// Returns a typed error only if a private invariant regresses.
     pub fn text(&self) -> Result<String, CesrError> {
         self.text.text()
     }
@@ -465,7 +446,7 @@ impl SadPath {
         self.text.qb64()
     }
 
-    /// Encodes the path as UTF-8 qualified-Base64 attachment bytes.
+    /// Encodes the path as UTF-8 qb64 bytes.
     ///
     /// # Errors
     ///

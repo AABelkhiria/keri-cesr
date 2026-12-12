@@ -1,4 +1,4 @@
-// Generates CESR derivation-code vectors from the compiled pinned signify-ts checkout.
+// Generates CESR derivation-code vectors from the pinned signify-ts.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

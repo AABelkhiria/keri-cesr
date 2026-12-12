@@ -1,4 +1,4 @@
-// Generates and checks X25519 encrypter vectors against the compiled pinned signify-ts checkout.
+// Generates and checks X25519 encrypter vectors from the pinned signify-ts.
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { Cipher } from "./node_modules/signify-ts/dist/keri/core/cipher.js";

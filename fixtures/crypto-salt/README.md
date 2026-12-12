@@ -9,18 +9,14 @@
 - Upstream sources: `src/keri/core/{salter,signer,matter}.ts` and
   `test/core/salter.test.ts`.
 
-The salt is UTF-8 `0123456789abcdef`; it and every derived seed are deterministic public test
-material and must never be used as a production secret. Derivation paths are UTF-8, and binary
-fields are lowercase hexadecimal. `qb64` fields are canonical unpadded URL-safe Base64 with their
-CESR code. `salt_qb64_bytes_hex` is the UTF-8 encoding of qb64. `salt_qb2_hex` is decoded from
-reference-produced qb64 because the pinned TypeScript qualified-binary constructor is unfinished.
+The salt is UTF-8 `0123456789abcdef`; it and every derived seed are public test material, never
+production secrets. Paths are UTF-8 and binary fields lowercase hexadecimal. `salt_qb64_bytes_hex`
+is the UTF-8 of qb64; `salt_qb2_hex` is decoded from reference qb64 because the qb2 constructor is
+unfinished.
 
-Successful cases cover empty, ASCII, and non-ASCII paths; transferable and non-transferable keys;
-the temporary profile; and the pinned low profile, including the upstream unit vector. Each case
-records the derived seed, verifier, detached signature, and successful TypeScript round trips.
-The profile table records all exact libsodium Argon2id v1.3 cost parameters without executing the
-256 MiB and 1 GiB profiles during normal fixture generation.
+Successful cases cover empty, ASCII, and non-ASCII paths, both transferabilities, and the temporary
+and low profiles, each with seed, verifier, signature, and round trips. The profile table records
+the Argon2id parameters without running the 256 MiB and 1 GiB profiles.
 
-Rejected cases preserve TypeScript error categories/messages and their stable Rust mapping. The
-quirks section records excess-raw truncation, nullable tiers, public secret extraction, and Rust's
-explicit 4,096-byte path ceiling.
+Rejected cases map TypeScript errors to Rust categories. Quirks cover excess-raw truncation,
+nullable tiers, public secret extraction, and Rust's 4,096-byte path limit.

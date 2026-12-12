@@ -18,8 +18,6 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_foundations.mjs
 ```
 
-The generator executes the compiled output of the pinned TypeScript checkout. `base64_cases` records
-canonical upstream encodings and every padded/unpadded spelling checked by the generator.
-`rejected_cases` records a reference-rejected input. `strict_rejections` records unsafe reference
-acceptance that Rust deliberately rejects: standard-alphabet bytes, incomplete quanta, partial
-padding, and non-zero unused bits. No normalization is applied.
+`base64_cases` records upstream encodings and every padded/unpadded spelling. `rejected_cases`
+records a reference-rejected input. `strict_rejections` records inputs the reference accepts and
+Rust rejects: standard-alphabet bytes, incomplete quanta, partial padding, and non-zero unused bits.

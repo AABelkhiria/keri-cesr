@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR-qualified ciphertext.
+//! Property and near-miss tests for CESR-qualified ciphertext.
 
 #![cfg(feature = "crypto")]
 

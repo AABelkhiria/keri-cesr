@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for fixed-width CESR sequence numbers.
+//! Property and near-miss tests for fixed-width CESR sequence numbers.
 
 use keri_cesr::{
     CesrError,

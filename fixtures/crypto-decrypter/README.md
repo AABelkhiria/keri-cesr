@@ -18,23 +18,18 @@ node tools/reference-vectors/crypto_decrypter.mjs --write   # regenerate
 node tools/reference-vectors/crypto_decrypter.mjs --check   # verify determinism
 ```
 
-The successful cases pin, from the pinned unit test: the exact libsodium
-`crypto_sign_ed25519_sk_to_curve25519` conversion of the test seed (raw bytes and qualified `O`
-material), equality of the raw-key and seed-parameter construction paths, and decryption of the two
-stored fully qualified ciphertexts to the exact wrapped seed (both verifier transferability codes)
-and salt. The reverse direction is proven by the pinned reference `Decrypter` class opening the two
-deterministic Rust ciphertexts already pinned by `fixtures/crypto-encrypter/v1.json`.
+Successful cases pin the libsodium `crypto_sign_ed25519_sk_to_curve25519` conversion of the test
+seed (raw and qualified `O`), agreement of the raw-key and seed construction paths, and decryption
+of the two stored ciphertexts to the wrapped seed (both transferability codes) and salt. The
+reference `Decrypter` also opens the two Rust ciphertexts from `fixtures/crypto-encrypter/v1.json`.
 
-Rejected cases pin the reference's error classes for empty material, a non-decrypter derivation
-code, salt material passed as the seed parameter, a call with neither input (unrepresentable in the
-Rust signatures), and a tampered ciphertext.
+Rejected cases pin the reference errors for empty material, a non-decrypter code, salt passed as a
+seed, a call with neither input, and a tampered ciphertext.
 
-Reference quirks recorded as safe Rust divergences:
+Recorded quirks:
 
-- The `Matter` base class silently truncates excess raw private-key bytes; Rust rejects trailing
-  material.
-- `decrypt` selects its return type from the ciphertext code, so callers cannot state the expected
-  secret kind; Rust's typed `decrypt_seed`/`decrypt_salt` reject a mismatched kind before opening.
-- The reference throws distinguishable errors for tampered ciphertexts (libsodium) versus
-  authenticated boxes wrapping unexpected plaintext (`Signer` construction); Rust returns one
-  detail-free `DecryptionFailed` for both so failures cannot act as a decryption oracle.
+- `Matter` truncates excess raw private-key bytes; Rust rejects them.
+- `decrypt` picks its return type from the ciphertext code; Rust's `decrypt_seed`/`decrypt_salt`
+  reject the wrong kind before opening.
+- The reference distinguishes tampered boxes from unexpected plaintext; Rust returns one
+  `DecryptionFailed` for both so errors are not a decryption oracle.

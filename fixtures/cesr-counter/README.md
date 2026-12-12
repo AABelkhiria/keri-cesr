@@ -14,13 +14,9 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_counter.mjs
 ```
 
-Every supported counter code is constructed and parsed by the reference with deterministic counts.
-The fixture includes default/count-Base64 construction, prefix-stream behavior, all semantic-version
-forms asserted upstream, and reference-rejected boundary inputs. `qb2_hex` is derived by applying
-the pinned reference Base64 decoder to reference-produced `qb64`: the pinned `Counter` constructor's
-`qb2` branch is empty and leaves an unusable object.
+Every supported counter code is built and parsed by the reference, including count-Base64
+construction, prefix streams, all upstream version forms, and rejected boundary inputs. `qb2_hex` is
+decoded from reference qb64 because the `Counter` qb2 branch is empty.
 
-The fixture also records three deliberate strictness decisions. Rust rejects partial numeric
-version components and versions with more than three components rather than inheriting JavaScript
-`parseInt` behavior. Rust also rejects non-Base64 soft-count characters that the reference's bitwise
-decoder coerces to zero.
+Rust is stricter in three places: it rejects partial numeric version components, versions with more
+than three components, and non-Base64 soft-count characters that the reference coerces to zero.

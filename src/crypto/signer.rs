@@ -1,9 +1,7 @@
 //! Secret Ed25519 signing seeds and CESR signature production.
 //!
-//! The pinned TypeScript `Signer` supports only the Ed25519 seed derivation code. This module
-//! keeps that algorithm boundary explicit, derives a validated public [`VerificationKey`], and
-//! returns the existing semantic indexed or unindexed signature types. Secret seed bytes are
-//! never exposed by the signer API and are zeroized by the selected primitive on drop.
+//! A signer derives its public [`VerificationKey`]; seed bytes are never exposed and are zeroized
+//! on drop.
 
 use std::{error::Error, fmt};
 
@@ -22,14 +20,14 @@ use crate::crypto::{
     verifier::{KeyTransferability, VerificationAlgorithm, VerificationKey},
 };
 
-/// Raw byte width of a supported Ed25519 private signing seed.
+/// Raw byte width of an Ed25519 signing seed.
 pub const ED25519_SEED_SIZE: usize = 32;
 
 const SMALL_INDEX_MAXIMUM: u32 = 63;
 
 type SecretSourceError = Box<dyn Error + Send + Sync>;
 
-/// A private signing algorithm supported by the pinned signify-ts reference.
+/// A private signing algorithm.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum SigningAlgorithm {
@@ -38,7 +36,7 @@ pub enum SigningAlgorithm {
 }
 
 impl SigningAlgorithm {
-    /// Returns a stable, non-secret algorithm name for diagnostics.
+    /// Returns a stable algorithm name for diagnostics.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -46,7 +44,7 @@ impl SigningAlgorithm {
         }
     }
 
-    /// Returns the exact CESR private-seed derivation code.
+    /// Returns the private-seed derivation code.
     #[must_use]
     pub const fn code(self) -> DerivationCode {
         match self {
@@ -57,9 +55,7 @@ impl SigningAlgorithm {
 
 /// Placement of an indexed signature in current and prior key lists.
 ///
-/// Constructors make the current-only and both-list modes explicit without a boolean argument.
-/// The final index widths are validated when a signature is produced because CESR uses different
-/// small and big codes for the two modes.
+/// Index widths are validated at signing, since CESR picks small or big codes per mode.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct SignaturePlacement {
     index: u32,
@@ -67,7 +63,7 @@ pub struct SignaturePlacement {
 }
 
 impl SignaturePlacement {
-    /// Creates a both-lists placement using the same current and prior-list index.
+    /// Creates a both-lists placement with one shared index.
     #[must_use]
     pub const fn both_lists(index: u32) -> Self {
         Self {
@@ -76,7 +72,7 @@ impl SignaturePlacement {
         }
     }
 
-    /// Creates a both-lists placement with distinct current and prior-list indices.
+    /// Creates a both-lists placement with distinct indices.
     #[must_use]
     pub const fn both_lists_with_prior(index: u32, prior_index: u32) -> Self {
         Self {
@@ -106,19 +102,18 @@ impl SignaturePlacement {
         self.prior_index
     }
 
-    /// Returns whether this placement applies only to the current key list.
+    /// Returns whether this is a current-only placement.
     #[must_use]
     pub const fn is_current_only(self) -> bool {
         self.prior_index.is_none()
     }
 }
 
-/// One private Ed25519 signer with its derived public verification key.
+/// A private Ed25519 signer with its derived verification key.
 ///
-/// The signer does not implement `Clone`, equality, `Display`, or serialization. Its `Debug`
-/// representation is redacted, and no method exposes the seed. The underlying `ed25519-dalek`
-/// signing key is built with zeroization enabled, so its owned seed and expanded signing
-/// temporaries are erased on drop. Borrowed input remains the caller's responsibility.
+/// Not `Clone`, comparable, displayable, or serializable; `Debug` is redacted and no method
+/// exposes the seed. The seed and expanded key zeroize on drop; borrowed input is the caller's to
+/// clear.
 ///
 /// ```
 /// use keri_cesr::crypto::{
@@ -134,7 +129,7 @@ impl SignaturePlacement {
 /// # }
 /// ```
 ///
-/// Secret state cannot be assembled or accessed directly:
+/// Fields are private:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::signer::Signer;
@@ -154,7 +149,7 @@ pub struct ParsedSigner {
 }
 
 impl ParsedSigner {
-    /// Returns the parsed signer by reference without exposing its seed.
+    /// Returns the parsed signer.
     #[must_use]
     pub const fn signer(&self) -> &Signer {
         &self.signer
@@ -166,7 +161,7 @@ impl ParsedSigner {
         self.consumed
     }
 
-    /// Separates the signer from its consumed input length.
+    /// Returns the signer and consumed length.
     #[must_use]
     pub fn into_parts(self) -> (Signer, usize) {
         (self.signer, self.consumed)
@@ -174,34 +169,31 @@ impl ParsedSigner {
 }
 
 impl Signer {
-    /// Generates a signer from 32 bytes supplied by the operating-system CSPRNG.
+    /// Generates a signer from the operating-system CSPRNG.
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::EntropyUnavailable`] if the operating system cannot fill the seed,
-    /// or a typed key-construction error if the derived public key is invalid.
+    /// Returns [`CryptoError::EntropyUnavailable`] or a typed key-construction error.
     pub fn generate(transferability: KeyTransferability) -> Result<Self, CryptoError> {
         Self::generate_with(transferability, |seed| {
             getrandom::fill(seed).map_err(|source| Box::new(source) as SecretSourceError)
         })
     }
 
-    /// Constructs a signer from exactly one borrowed 32-byte Ed25519 seed.
+    /// Constructs a signer from a 32-byte Ed25519 seed, copied into zeroizing storage.
     ///
-    /// The signer immediately copies the seed into zeroizing owned storage. The caller remains
-    /// responsible for clearing the borrowed source buffer when it is no longer needed.
+    /// The caller must clear the borrowed buffer.
     ///
     /// # Errors
     ///
-    /// Returns a typed truncation or trailing-material error unless `input` is exactly 32 bytes,
-    /// or a typed key-construction error if public-key derivation fails.
+    /// Returns a typed error unless `input` is exactly 32 bytes or if key derivation fails.
     pub fn from_seed(input: &[u8], transferability: KeyTransferability) -> Result<Self, CryptoError> {
         let parsed = Self::parse_seed_prefix(input, transferability)?;
         reject_trailing("private signing seed", input.len(), parsed.consumed)?;
         Ok(parsed.signer)
     }
 
-    /// Parses one fixed-width Ed25519 seed from the beginning of a raw byte stream.
+    /// Parses one Ed25519 seed from the beginning of a raw byte stream.
     ///
     /// # Errors
     ///
@@ -213,10 +205,9 @@ impl Signer {
         )
     }
 
-    /// Parses one canonical qb64 signing seed from the beginning of `input`.
+    /// Parses one qb64 seed from the beginning of `input`.
     ///
-    /// Transferability is supplied separately because it belongs to the derived verifier and is
-    /// not encoded by the private seed code.
+    /// The seed code does not encode transferability, so the caller supplies it.
     ///
     /// # Errors
     ///
@@ -225,7 +216,7 @@ impl Signer {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64(input)?, transferability)
     }
 
-    /// Parses exactly one canonical qb64 signing seed.
+    /// Parses exactly one qb64 seed.
     ///
     /// # Errors
     ///
@@ -236,7 +227,7 @@ impl Signer {
         Ok(parsed.signer)
     }
 
-    /// Parses one UTF-8 qb64 signing seed from the beginning of a byte stream.
+    /// Parses one UTF-8 qb64 seed from the beginning of a byte stream.
     ///
     /// # Errors
     ///
@@ -245,7 +236,7 @@ impl Signer {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64_bytes(input)?, transferability)
     }
 
-    /// Parses exactly one UTF-8 qb64 signing seed from bytes.
+    /// Parses exactly one UTF-8 qb64 seed.
     ///
     /// # Errors
     ///
@@ -260,7 +251,7 @@ impl Signer {
         Ok(parsed.signer)
     }
 
-    /// Parses one canonical qualified-binary (`qb2`) seed from the input prefix.
+    /// Parses one qb2 seed from the beginning of `input`.
     ///
     /// # Errors
     ///
@@ -269,7 +260,7 @@ impl Signer {
         Self::from_parsed_material(QualifiedMaterial::parse_qb2(input)?, transferability)
     }
 
-    /// Parses exactly one canonical qualified-binary (`qb2`) signing seed.
+    /// Parses exactly one qb2 seed.
     ///
     /// # Errors
     ///
@@ -286,37 +277,34 @@ impl Signer {
         SigningAlgorithm::Ed25519
     }
 
-    /// Returns the private seed's CESR derivation code without exposing seed bytes.
+    /// Returns the seed's derivation code.
     #[must_use]
     pub const fn code(&self) -> DerivationCode {
         DerivationCode::ED25519_SEED
     }
 
-    /// Returns the public verification key derived from this signer's seed.
+    /// Returns the derived verification key.
     #[must_use]
     pub const fn verifier(&self) -> &VerificationKey {
         &self.verifier
     }
 
-    /// Returns the derived public key's transferability classification.
+    /// Returns the derived key's transferability.
     #[must_use]
     pub const fn transferability(&self) -> KeyTransferability {
         self.verifier.transferability()
     }
 
-    /// Returns whether the derived public key is transferable.
+    /// Returns whether the derived key is transferable.
     #[must_use]
     pub const fn is_transferable(&self) -> bool {
         self.verifier.is_transferable()
     }
 
-    /// Converts this Ed25519 signing seed to its X25519 private decryption key.
+    /// Converts this seed to its X25519 private key.
     ///
-    /// The output is the first SHA-512 half of the seed with the standard X25519 clamp applied,
-    /// matching libsodium's `crypto_sign_ed25519_sk_to_curve25519` byte-for-byte. Clamping is key
-    /// formatting for exact reference parity, not a hand-rolled primitive; the corresponding
-    /// public key is the verifier's Montgomery form. Crate-internal so secret material stays
-    /// inside secret-owning types.
+    /// Clamps the first SHA-512 half, matching libsodium's `crypto_sign_ed25519_sk_to_curve25519`;
+    /// the public key is the verifier's Montgomery form. Crate-private so the secret stays owned.
     pub(crate) fn to_x25519_private_bytes(&self) -> Zeroizing<[u8; ED25519_SEED_SIZE]> {
         let mut scalar = Zeroizing::new(self.signing_key.to_scalar_bytes());
         let [first, .., last] = &mut *scalar;
@@ -326,7 +314,7 @@ impl Signer {
         scalar
     }
 
-    /// Produces an unindexed Ed25519 signature associated with this signer's public verifier.
+    /// Produces an unindexed Ed25519 signature.
     ///
     /// # Errors
     ///
@@ -336,16 +324,14 @@ impl Signer {
         UnindexedSignature::from_raw_with_verifier(SignatureAlgorithm::Ed25519, &raw, self.verifier.clone())
     }
 
-    /// Produces an indexed Ed25519 signature at the requested key-list placement.
+    /// Produces an indexed Ed25519 signature at `placement`.
     ///
-    /// Matching indices up to 63 use the small both-lists code. Other both-list placements use
-    /// the big code. Current-only indices up to 63 use the small current code and larger values use
-    /// the big current code, exactly matching the pinned reference's selection rules.
+    /// Indices up to 63 use the small code (both-lists only when the indices match); others use
+    /// the big code, as in the reference.
     ///
     /// # Errors
     ///
-    /// Returns a typed primitive failure, out-of-range index, invalid relationship, or
-    /// signature/verifier construction error.
+    /// Returns a typed primitive, index-range, relationship, or construction error.
     pub fn sign_indexed(
         &self,
         serialization: &[u8],
@@ -409,12 +395,11 @@ impl Signer {
         Ok(Self { signing_key, verifier })
     }
 
-    /// Exports the qualified seed for sealing, without leaving this crate.
+    /// Exports the qualified seed for sealing; the only place a seed is materialized.
     ///
-    /// This is the one place a signer's seed is materialized. It is crate-private on purpose: the
-    /// only caller is [`Encrypter::encrypt_signer`](crate::crypto::cipher::Encrypter::encrypt_signer),
-    /// which seals the bytes immediately, so no seed ever crosses a crate boundary. The buffer
-    /// zeroizes on drop.
+    /// Crate-private: its sole caller,
+    /// [`Encrypter::encrypt_signer`](crate::crypto::cipher::Encrypter::encrypt_signer), seals it
+    /// at once. The buffer zeroizes on drop.
     pub(crate) fn expose_qualified_seed_bytes(&self) -> Result<Zeroizing<Vec<u8>>, CryptoError> {
         let seed = Zeroizing::new(self.signing_key.to_bytes());
         let material = QualifiedMaterial::new(DerivationCode::ED25519_SEED, seed.as_ref())?;

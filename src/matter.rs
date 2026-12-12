@@ -1,9 +1,6 @@
-//! Validated CESR qualified material.
+//! Validated CESR qualified material, the counterpart of the reference `Matter`.
 //!
-//! This module is the Rust engine corresponding to the reference `Matter` base class. It owns only
-//! qualification, canonical encoding, and bounded parsing. Crypto and protocol crates wrap
-//! [`QualifiedMaterial`] in semantic types such as digests, verification keys, and sequence
-//! numbers instead of exposing inheritance.
+//! Semantic types such as digests and keys wrap [`QualifiedMaterial`] instead of inheriting.
 
 use std::fmt;
 
@@ -19,21 +16,16 @@ const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
 const SMALL_VARIABLE_MAX_TRIPLETS: u64 = 64_u64.pow(2) - 1;
 const LARGE_VARIABLE_MAX_TRIPLETS: u64 = 64_u64.pow(4) - 1;
 
-/// Maximum raw byte length accepted by the generic material engine.
+/// Maximum raw byte length of any material.
 ///
-/// CESR's four-character variable-size field can describe almost 48 MiB. This implementation uses
-/// a smaller explicit ceiling just below 16 MiB, reserving eight bytes for the largest qualified
-/// code and lead prefix within the generic Base64 decoder's bound. Applications should apply
-/// tighter semantic limits where their material kind has one.
+/// CESR allows almost 48 MiB; this stays just below 16 MiB, leaving eight bytes for the largest
+/// code and lead within the Base64 decoder's bound.
 pub const MAX_RAW_MATERIAL_BYTES: usize = MAX_DECODED_BYTES - 8;
 
 /// One validated, fully qualified CESR material primitive.
 ///
-/// This type is the narrow encoding core for later semantic wrappers. Its fields are private, and
-/// construction always validates the derivation code, raw length, variable-size selector, and
-/// canonical padding. It is intentionally not cloneable because supported codes include secret
-/// seed and private-key material; debug output redacts raw bytes, and owned bytes are zeroized on
-/// drop.
+/// Not cloneable because codes include secret seeds and private keys; debug output redacts raw
+/// bytes and drop zeroizes them.
 ///
 /// ```compile_fail
 /// use keri_cesr::{CesrError, code::DerivationCode, matter::QualifiedMaterial};
@@ -75,13 +67,13 @@ impl Drop for QualifiedMaterial {
 }
 
 impl ParsedMaterial {
-    /// Returns the validated primitive parsed from the stream.
+    /// The parsed primitive.
     #[must_use]
     pub const fn material(&self) -> &QualifiedMaterial {
         &self.material
     }
 
-    /// Returns the number of input bytes or characters consumed.
+    /// Input bytes or characters consumed.
     #[must_use]
     pub const fn consumed(&self) -> usize {
         self.consumed
@@ -97,14 +89,13 @@ impl ParsedMaterial {
 impl QualifiedMaterial {
     /// Constructs qualified material from an exact raw byte slice.
     ///
-    /// Variable-size codes are normalized to the selector matching the actual lead size and are
-    /// upgraded from their two-character to four-character form when necessary. A four-character
-    /// input code remains in the large form.
+    /// Variable-size codes take the selector for the actual lead size and grow to the
+    /// four-character form when needed; a four-character code stays large.
     ///
     /// # Errors
     ///
     /// Returns a typed error when `raw` exceeds [`MAX_RAW_MATERIAL_BYTES`], has the wrong fixed
-    /// size, or cannot be represented by the selected variable code family.
+    /// size, or does not fit the variable code family.
     ///
     /// ```
     /// use keri_cesr::{
@@ -156,10 +147,10 @@ impl QualifiedMaterial {
         })
     }
 
-    /// Parses a caller-sized raw prefix while retaining the unconsumed stream suffix.
+    /// Parses a raw prefix of `raw_size` bytes, leaving the rest of the stream.
     ///
-    /// For fixed-size codes, `raw_size` must equal the code table's raw size. For variable-size
-    /// codes it supplies the boundary that raw bytes do not carry themselves.
+    /// Fixed-size codes require the table's raw size; variable-size codes need it because raw
+    /// bytes carry no boundary.
     ///
     /// # Errors
     ///
@@ -184,8 +175,7 @@ impl QualifiedMaterial {
 
     /// Parses one qualified Base64 primitive from the beginning of `input`.
     ///
-    /// Extra characters are retained and reported through [`ParsedMaterial::consumed`]. Use
-    /// [`Self::from_qb64`] when the input must contain exactly one primitive.
+    /// Extra characters are left unconsumed; see [`ParsedMaterial::consumed`].
     ///
     /// # Errors
     ///
@@ -305,8 +295,8 @@ impl QualifiedMaterial {
     ///
     /// # Errors
     ///
-    /// Returns a typed error for an unsupported selector, truncation, excessive declared size, or
-    /// non-zero code/lead padding.
+    /// Returns a typed error for an unsupported selector, truncation, oversized declared size, or
+    /// non-zero padding.
     pub fn parse_qb2(input: &[u8]) -> Result<ParsedMaterial, CesrError> {
         let Some(&first) = input.first() else {
             return Err(CesrError::EmptyInput {
@@ -389,7 +379,7 @@ impl QualifiedMaterial {
     ///
     /// # Errors
     ///
-    /// Returns a typed conversion error only if the private invariant is violated.
+    /// Returns an error only if an internal invariant is violated.
     pub fn both(&self) -> Result<String, CesrError> {
         let mut both = String::from(self.code.as_str());
         if let Some(size) = self.size {
@@ -412,7 +402,7 @@ impl QualifiedMaterial {
     ///
     /// # Errors
     ///
-    /// Returns an overflow error only if the private size invariant is violated.
+    /// Returns an error only if an internal invariant is violated.
     pub fn full_size(&self) -> Result<usize, CesrError> {
         if let Some(fixed) = self.code.size().full_size() {
             return Ok(fixed);
@@ -440,7 +430,7 @@ impl QualifiedMaterial {
     ///
     /// # Errors
     ///
-    /// Returns a typed error only if a private length or code-alignment invariant is violated.
+    /// Returns an error only if an internal invariant is violated.
     pub fn qb64(&self) -> Result<String, CesrError> {
         let both = self.both()?;
         let code_size = both.len();
@@ -497,7 +487,7 @@ impl QualifiedMaterial {
     ///
     /// # Errors
     ///
-    /// Returns any invariant or canonical decoding error from the qualified Base64 form.
+    /// Returns any error from [`Self::qb64`] or decoding it.
     pub fn qb2(&self) -> Result<Vec<u8>, CesrError> {
         let qb64 = Zeroizing::new(self.qb64()?);
         let expected = qb64.len().checked_mul(3).ok_or(CesrError::LengthOverflow {

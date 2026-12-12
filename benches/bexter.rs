@@ -1,4 +1,4 @@
-//! Microbenchmarks for Base64-text conversion and attacker-facing parsing.
+//! Benchmarks for Base64-text conversion and attacker-facing parsing.
 
 use std::hint::black_box;
 

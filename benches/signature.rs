@@ -1,4 +1,4 @@
-//! Microbenchmarks for indexed- and unindexed-signature construction and parsing.
+//! Benchmarks for indexed- and unindexed-signature construction and parsing.
 
 use std::hint::black_box;
 

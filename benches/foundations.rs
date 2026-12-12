@@ -1,4 +1,4 @@
-//! Microbenchmarks for repeated CESR foundation operations.
+//! Benchmarks for repeated CESR foundation operations.
 
 use std::hint::black_box;
 

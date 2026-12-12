@@ -1,4 +1,4 @@
-//! Microbenchmarks for counter construction and attacker-facing parsing.
+//! Benchmarks for counter construction and attacker-facing parsing.
 
 use std::hint::black_box;
 

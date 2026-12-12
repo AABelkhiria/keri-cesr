@@ -16,7 +16,6 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_code_tables.mjs
 ```
 
-`v1.json` records every `Matter.Sizes` entry in declaration order, computed fixed raw sizes, exact
-membership in the five exported codices, all `Matter.Hards` selector widths, the upstream `Sizage`
-constructor property order, and a deterministic unsupported-code rejection. Rust tests consume the
-checked-in JSON and do not invoke Node.
+`v1.json` records every `Matter.Sizes` entry in declaration order, fixed raw sizes, membership in
+the five exported codices, all `Matter.Hards` widths, the `Sizage` property order, and one
+unsupported-code rejection.
