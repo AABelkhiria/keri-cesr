@@ -32,7 +32,7 @@ zeroize = { version = "1.9.0", default-features = false, features = ["alloc"] }
 argon2id-p1 = { version = "0.1.0", default-features = false, features = ["zeroize"], optional = true }
 blake3 = { version = "1.8.6", default-features = false, optional = true }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"], optional = true }
-getrandom = { version = "0.3.4", default-features = false, features = ["std"], optional = true }
+getrandom = { version = "0.4.4", default-features = false, features = ["std"], optional = true }
 nacl-sealed-box = { version = "0.2.0", default-features = false, optional = true }
 p256 = { version = "0.14.0", default-features = false, features = ["ecdsa"], optional = true }
 rand_core = { version = "0.10.1", default-features = false, optional = true }
