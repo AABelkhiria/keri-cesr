@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "upstream": "https://github.com/WebOfTrust/keripy.git",
+  "reference_sha": "4ce4cc79e06653f77342be1bf604086b89b1f090",
+  "reference_version": "1.3.6",
+  "generated_on": "2026-12-13",
+  "sources": [
+    "src/keri/core/counting.py",
+    "src/keri/core/coring.py",
+    "src/keri/app/forwarding.py"
+  ],
+  "counter_sizes": [
+    {
+      "code": "-Z",
+      "hard_size": 2,
+      "soft_size": 2,
+      "full_size": 4
+    },
+    {
+      "code": "-0Z",
+      "hard_size": 3,
+      "soft_size": 5,
+      "full_size": 8
+    }
+  ],
+  "counters": [
+    {
+      "name": "ESSRPayloadGroup",
+      "code": "-Z",
+      "count": 1,
+      "qb64": "-ZAB",
+      "qb2_hex": "f99001"
+    },
+    {
+      "name": "ESSRPayloadGroup",
+      "code": "-Z",
+      "count": 4095,
+      "qb64": "-Z__",
+      "qb2_hex": "f99fff"
+    },
+    {
+      "name": "BigESSRPayloadGroup",
+      "code": "-0Z",
+      "count": 1,
+      "qb64": "-0ZAAAAB",
+      "qb2_hex": "fb4640000001"
+    },
+    {
+      "name": "BigESSRPayloadGroup",
+      "code": "-0Z",
+      "count": 1024,
+      "qb64": "-0ZAAAQA",
+      "qb2_hex": "fb4640000400"
+    }
+  ],
+  "texters": [
+    {
+      "raw_hex": "",
+      "code": "4B",
+      "qb64": "4BAA",
+      "qb2_hex": "e01000"
+    },
+    {
+      "raw_hex": "00",
+      "code": "6B",
+      "qb64": "6BABAAAA",
+      "qb2_hex": "e81001000000"
+    },
+    {
+      "raw_hex": "0001",
+      "code": "5B",
+      "qb64": "5BABAAAB",
+      "qb2_hex": "e41001000001"
+    },
+    {
+      "raw_hex": "000102",
+      "code": "4B",
+      "qb64": "4BABAAEC",
+      "qb2_hex": "e01001000102"
+    },
+    {
+      "raw_hex": "00010203",
+      "code": "6B",
+      "qb64": "6BACAAAAAQID",
+      "qb2_hex": "e81002000000010203"
+    },
+    {
+      "raw_hex": "0001020304",
+      "code": "5B",
+      "qb64": "5BACAAABAgME",
+      "qb2_hex": "e41002000001020304"
+    },
+    {
+      "raw_hex": "000102030405",
+      "code": "4B",
+      "qb64": "4BACAAECAwQF",
+      "qb2_hex": "e01002000102030405"
+    },
+    {
+      "raw_hex": "",
+      "code": "7AAB",
+      "qb64": "7AABAAAA",
+      "qb2_hex": "ec0001000000"
+    },
+    {
+      "raw_hex": "00",
+      "code": "9AAB",
+      "qb64": "9AABAAABAAAA",
+      "qb2_hex": "f40001000001000000"
+    },
+    {
+      "raw_hex": "0001",
+      "code": "8AAB",
+      "qb64": "8AABAAABAAAB",
+      "qb2_hex": "f00001000001000001"
+    },
+    {
+      "raw_hex": "000102",
+      "code": "7AAB",
+      "qb64": "7AABAAABAAEC",
+      "qb2_hex": "ec0001000001000102"
+    },
+    {
+      "raw_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "code": "4B",
+      "qb64": "4BAQ________________________________________________________________",
+      "qb2_hex": "e01010ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ],
+  "tags": [
+    {
+      "type": "HOP",
+      "code": "X",
+      "qb64": "XHOP",
+      "qb2_hex": "5c738f"
+    },
+    {
+      "type": "RFI",
+      "code": "X",
+      "qb64": "XRFI",
+      "qb2_hex": "5d1148"
+    },
+    {
+      "type": "RFA",
+      "code": "X",
+      "qb64": "XRFA",
+      "qb2_hex": "5d1140"
+    },
+    {
+      "type": "RFD",
+      "code": "X",
+      "qb64": "XRFD",
+      "qb2_hex": "5d1143"
+    },
+    {
+      "type": "SCS",
+      "code": "X",
+      "qb64": "XSCS",
+      "qb2_hex": "5d2092"
+    }
+  ],
+  "sealed": {
+    "recipient_seed_hex": "6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283",
+    "recipient_verifier": "DAu8NGpXZnw4ASC9nH_X5R0sX9_qN80vW_QFssa_by14",
+    "plaintext": "XSCSEIflL4H4134zYoRM6ls6Q086RLC_BhfNFh5uk-WxvhsL4AAA{\"v\":\"KERI10JSON0000ca_\",\"t\":\"qry\",\"d\":\"EKwGHPlQlXbsItY0FCIlflxU7S8kwnnROhlicKopzBRx\",\"dt\":\"2021-01-01T00:00:00.000000+00:00\",\"r\":\"logs\",\"rr\":\"\",\"q\":{\"i\":\"EIflL4H4134zYoRM6ls6Q086RLC_BhfNFh5uk-WxvhsL\"}}",
+    "sealed_hex": "c67c820ac5abe89b7f727c71e0319f9ca1ee4668d17d0fcee81b3bc80ae5d43dae499ac88fce17cc41d434715a0c3c185833e91492b8d6829dad6207cecd151ee254866fde8547c1beceb3502ae8a4f3445fc6f2f1c01d1dfd79b5e05783e813c1c74ac64922a95af0604ce4906456bf0b0c8a10f8ca8a5c3663f8b897c8923c70dd36bb74d5ade0dd0a878414885da40cc5b4747942547897f05ee68f4f22ef28629611d3339d8bc7bc5df1cc928137ddbe286a52aa4c6a195e4c658fbc15ae50ef05afc972d7a57104039ae126fc3e6ceb7132002feb76482d2a2745c1c77e04d3d0ff93f40e2c727e11867786d402b868f25c06b521197312e25af64c51cced846d538911b8b0fee4f28899f8201c084d6b9980629db53f875d662e26361376fddd78984b5159f7c94f114fad"
+  }
+}

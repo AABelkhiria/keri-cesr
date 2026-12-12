@@ -15,18 +15,11 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/crypto_cipher.mjs
 ```
 
-`cases` records both deterministic stored ciphertexts from the upstream decrypter test: the `P`
-ciphertext wrapping 44-character qualified seed material and the `1AAH` ciphertext wrapping
-24-character qualified salt material. Each case records exact raw bytes, qb64, qualified UTF-8
-bytes, qb64-derived qb2, and successful pinned `Cipher` reconstruction from qb64 and explicit raw
-material.
+`cases` records the two stored ciphertexts from the upstream decrypter test: `P` wrapping a
+44-character seed and `1AAH` wrapping a 24-character salt, each with raw bytes, qb64, qb2, and
+`Cipher` reconstruction from qb64 and raw. `qb2_hex` is decoded from reference qb64 because
+`Matter._bexfil` is unimplemented.
 
-The pinned `Matter._bexfil` path is unimplemented, so `qb2_hex` is decoded from reference-produced
-qb64 with the pinned Base64 helper. Rust safely completes strict qb2 parsing.
-
-`rejected_cases` records empty, short, non-cipher-code, and unfinished qb2 behavior.
-`reference_quirks` records strict Rust divergences: exact construction rejects excess raw bytes;
-and raw-length inference correctly treats 92 bytes as seed ciphertext instead of reproducing the
-pinned `Cipher` defect that assigns the salt code and silently truncates 20 bytes. Ciphertext is
-public transport material and may be cloned or persisted, but Rust debug formatting omits its bytes
-because it normally carries encrypted secrets.
+`rejected_cases` records empty, short, non-cipher-code, and qb2 input. `reference_quirks` records
+that Rust rejects excess raw bytes and infers 92 raw bytes as seed ciphertext, where `Cipher` assigns
+the salt code and truncates 20 bytes. Rust debug output omits ciphertext bytes.

@@ -1,8 +1,4 @@
-//! Validated CESR indexed material.
-//!
-//! This module covers the indexed-signature codes and sizing rules from the pinned
-//! `signify-ts` `Indexer`. It preserves exact qualified Base64 and qualified-binary bytes while
-//! representing the current-index/prior-index relationship explicitly.
+//! Validated CESR indexed signatures, with explicit current and prior-list indices.
 
 use std::{fmt, str::FromStr};
 
@@ -39,9 +35,7 @@ pub enum IndexedSignatureScope {
     BothLists,
 }
 
-/// Sizing information for one indexed derivation code.
-///
-/// Character counts describe qualified Base64 fields. Raw and lead sizes are bytes.
+/// Sizing for one indexed code: raw and lead sizes in bytes, the rest in Base64 characters.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct IndexerCodeSize {
     hard: usize,
@@ -120,9 +114,8 @@ impl IndexerCodeSize {
 
 /// A validated CESR indexed-material derivation code.
 ///
-/// All entries in the pinned reference table are representable. The three variable-length entries
-/// remain table metadata only because the reference explicitly rejects their construction and
-/// parsing.
+/// The three variable-length entries are table metadata only, because the reference rejects
+/// constructing or parsing them.
 ///
 /// ```compile_fail
 /// use keri_cesr::indexer::IndexerCode;
@@ -325,7 +318,7 @@ impl IndexerCode {
         IndexedSignatureScope::CurrentOnly,
     );
 
-    /// Every code in the pinned reference's `Indexer.Sizes` table, in declaration order.
+    /// Every code in the reference's `Indexer.Sizes` table, in order.
     pub const ALL: &'static [Self] = &[
         Self::ED25519,
         Self::ED25519_CURRENT,
@@ -418,9 +411,8 @@ impl FromStr for IndexerCode {
 
 /// A validated indexed CESR material value.
 ///
-/// `index` identifies the current key list position. `other_index` is present only for codes that
-/// apply to both current and prior key lists. Small both-list codes imply equality; big and Ed448
-/// both-list codes can carry a distinct prior-list index.
+/// `other_index` exists only for both-list codes. Small ones imply it equals `index`; big and
+/// Ed448 ones can carry a distinct prior-list index.
 #[derive(Clone, Eq, PartialEq)]
 pub struct IndexedMaterial {
     code: IndexerCode,
@@ -430,15 +422,15 @@ pub struct IndexedMaterial {
 }
 
 impl IndexedMaterial {
-    /// Constructs fixed indexed material from exact raw bytes and validated indices.
+    /// Constructs indexed material from exact raw bytes.
     ///
-    /// Passing `None` for a both-list code defaults the prior-list index to `index`. Current-only
-    /// codes require `None`. Raw material must have exactly the size selected by `code`.
+    /// For both-list codes `None` defaults the prior-list index to `index`; current-only codes
+    /// require `None`.
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] for a table-only variable code, invalid index relationship, out-of-
-    /// range index, or raw-size mismatch.
+    /// Returns [`CesrError`] for a variable code, invalid or out-of-range indices, or a raw-size
+    /// mismatch.
     pub fn new(code: IndexerCode, index: u32, other_index: Option<u32>, raw: &[u8]) -> Result<Self, CesrError> {
         let size = code.size();
         let raw_size = size.raw_size().ok_or(CesrError::UnsupportedVariableLength {
@@ -461,14 +453,11 @@ impl IndexedMaterial {
         })
     }
 
-    /// Parses the fixed raw prefix selected by `code` while retaining an unconsumed suffix.
-    ///
-    /// This makes the reference constructor's observable prefix consumption explicit while
-    /// keeping [`Self::new`] strict about exact input size.
+    /// Parses the raw prefix sized by `code`, leaving the rest of the stream.
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] for a table-only variable code, invalid indices, or truncated input.
+    /// Returns [`CesrError`] for a variable code, invalid indices, or truncated input.
     pub fn parse_raw_prefix(
         code: IndexerCode,
         index: u32,
@@ -656,7 +645,7 @@ impl IndexedMaterial {
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] if internal length arithmetic or Base64 field encoding fails.
+    /// Returns [`CesrError`] only if an internal invariant is violated.
     pub fn qb64(&self) -> Result<String, CesrError> {
         let size = self.code.size();
         let full_size = size.full_size().ok_or(CesrError::UnsupportedVariableLength {

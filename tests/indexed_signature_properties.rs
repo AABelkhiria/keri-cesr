@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR indexed signatures.
+//! Property and near-miss tests for CESR indexed signatures.
 
 #![cfg(feature = "crypto")]
 

@@ -1,4 +1,4 @@
-//! Microbenchmarks for indexed-material construction and attacker-facing parsing.
+//! Benchmarks for indexed-material construction and attacker-facing parsing.
 
 use std::hint::black_box;
 

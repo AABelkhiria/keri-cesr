@@ -3,6 +3,20 @@
 > Following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 > and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-12
+
+### Added
+
+- ESSR payload group counter codes `-Z` and `-0Z`.
+- `texter::ByteText` for byte-string material in the `4B` to `9AAB` codes.
+- `payload::PayloadType`, the ESSR payload-type tag.
+- `Encrypter::seal` and `Decrypter::unseal` for whole payloads.
+
+### Fixed
+
+- Update curve25519-dalek to 5.1.0 and serde_json to 1.0.157 for RUSTSEC-2026-0620,
+  RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
+
 ## [0.1.0] - 2026-10-05
 
 First release, extracted from the signify-rs project with its history.

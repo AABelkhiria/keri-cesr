@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR-qualified digests.
+//! Property and near-miss tests for CESR-qualified digests.
 
 #![cfg(feature = "crypto")]
 

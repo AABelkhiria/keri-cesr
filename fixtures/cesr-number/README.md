@@ -14,16 +14,11 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_number.mjs
 ```
 
-`cases` includes every upstream unit-test form plus each code transition that JavaScript can
-represent exactly and a deterministic huge power of two. `exact_material_cases` qualifies the
-minimum and maximum raw value for all four `NumDex` codes through the pinned `Matter` engine; this
-provides exact 64-bit and 128-bit qualification evidence without passing those bytes through an
-imprecise JavaScript `number`. `qb2_hex` is derived from reference-produced `qb64` with the pinned
-Base64 decoder because `CesrNumber` rejects all encoded-input constructor paths before delegating
-to `Matter`.
+`cases` covers every upstream unit-test form, each code transition JavaScript can represent
+exactly, and a large power of two. `exact_material_cases` qualifies the minimum and maximum raw value
+of all four `NumDex` codes through `Matter`, avoiding JavaScript `number` precision loss. `qb2_hex`
+is decoded from reference qb64 because `CesrNumber` rejects encoded input.
 
-The fixture records deliberate safety differences. Rust uses `u128`, rejects negative and
-fractional values by type, and parses complete bounded hexadecimal text instead of JavaScript
-`parseInt` prefixes. The reference also rounds its `2^64 - 1` and `2^128 - 1` selection thresholds;
-as a result, input `2 ** 64` is truncated into an eight-byte zero and `2 ** 128` into a sixteen-byte
-zero. Rust instead encodes every value through `u128::MAX` exactly and rejects anything larger.
+Rust uses `u128`, rejects negative and fractional values by type, and parses whole hexadecimal
+input. The reference rounds its `2^64 - 1` and `2^128 - 1` thresholds, so `2 ** 64` and `2 ** 128`
+encode as zero; Rust encodes up to `u128::MAX` exactly and rejects larger values.

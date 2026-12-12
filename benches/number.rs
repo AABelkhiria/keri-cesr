@@ -1,4 +1,4 @@
-//! Microbenchmarks for exact-number construction and attacker-facing parsing.
+//! Benchmarks for exact-number construction and attacker-facing parsing.
 
 use std::hint::black_box;
 

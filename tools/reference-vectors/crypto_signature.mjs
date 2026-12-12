@@ -1,4 +1,4 @@
-// Generates unindexed-signature vectors from the compiled pinned signify-ts checkout.
+// Generates unindexed-signature vectors from the pinned signify-ts.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

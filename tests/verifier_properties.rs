@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR-qualified verification keys.
+//! Property and near-miss tests for CESR-qualified verification keys.
 
 #![cfg(feature = "crypto")]
 

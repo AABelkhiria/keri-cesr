@@ -14,13 +14,10 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_sequence.mjs
 ```
 
-`cases` covers every upstream unit-test value plus `Number.MAX_SAFE_INTEGER`, and verifies that the
-pinned `Seqner` accepts its own qb64 output. `exact_raw_cases` qualifies fixed 16-byte values through
-the reference, including a value above JavaScript's exact integer range and `u128::MAX`. The raw
-bytes and qb64 remain authoritative when the reference's `sn`/`snh` accessors lose precision.
+`cases` covers every upstream value plus `Number.MAX_SAFE_INTEGER` and checks that `Seqner` accepts
+its own qb64. `exact_raw_cases` qualifies 16-byte values up to `u128::MAX`; raw bytes and qb64 are
+authoritative where `sn`/`snh` lose precision.
 
-`qb2_hex` is decoded from reference-produced qb64 with the pinned Base64 helper because the
-reference `Matter._bexfil` path is unimplemented. The fixture also records deliberate Rust safety
-differences: unsigned exact types exclude negative, fractional, and infinite values; hexadecimal
-parsing consumes the whole bounded input; and strict raw construction rejects excess bytes instead
-of silently truncating them.
+`qb2_hex` is decoded from reference qb64 because `Matter._bexfil` is unimplemented. Rust's unsigned
+types exclude negative, fractional, and infinite values, hexadecimal parsing consumes the whole
+input, and raw construction rejects excess bytes instead of truncating.

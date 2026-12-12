@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR foundation helpers.
+//! Property and near-miss tests for CESR foundation helpers.
 
 use keri_cesr::{
     CesrError,

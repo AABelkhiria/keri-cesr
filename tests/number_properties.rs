@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for exact CESR numbers.
+//! Property and near-miss tests for exact CESR numbers.
 
 use keri_cesr::{
     CesrError, bytes::integer_to_bytes, code::DerivationCode, matter::QualifiedMaterial, number::CesrNumber,

@@ -1,8 +1,7 @@
 //! Fixed-width CESR sequence-number material.
 //!
-//! Sequence numbers are unsigned 128-bit ordinals encoded in exactly sixteen raw bytes with the
-//! `0A` derivation code. The same code also denotes salt material elsewhere; this semantic wrapper
-//! prevents other codes and widths from entering a sequence-number API.
+//! Sequence numbers are `u128` ordinals in sixteen raw bytes under code `0A`. Salts share `0A`; this
+//! wrapper keeps other codes and widths out of sequence-number APIs.
 
 use std::{fmt, str::FromStr};
 
@@ -19,9 +18,7 @@ pub const SEQUENCE_RAW_SIZE: usize = 16;
 
 /// An exact unsigned ordinal encoded as fixed-width CESR sequence material.
 ///
-/// The value is stored as a `u128`; raw, qb64, and qb2 forms are derived canonically with code
-/// `0A`. This preserves the complete on-wire range without JavaScript number coercion or precision
-/// loss.
+/// Stored as a `u128`, so the full on-wire range is exact; encoded forms always use code `0A`.
 ///
 /// ```
 /// use keri_cesr::{CesrError, code::DerivationCode, sequence::SequenceNumber};
@@ -81,7 +78,7 @@ impl SequenceNumber {
 
     /// Constructs an exact sequence number.
     ///
-    /// Every `u128` is representable by the fixed 16-byte sequence format.
+    /// Every `u128` is representable.
     #[must_use]
     pub const fn new(value: u128) -> Self {
         Self { value }
@@ -89,8 +86,8 @@ impl SequenceNumber {
 
     /// Parses complete, unsigned hexadecimal sequence text.
     ///
-    /// Upper- and lowercase digits and leading zeroes are accepted. Signs, whitespace, `0x`
-    /// prefixes, partial parses, empty text, and input wider than 32 digits are rejected.
+    /// Accepts either case and leading zeroes. Rejects signs, whitespace, `0x`, empty text, and more
+    /// than 32 digits.
     ///
     /// # Errors
     ///
@@ -103,8 +100,7 @@ impl SequenceNumber {
     ///
     /// # Errors
     ///
-    /// Returns a typed truncation error for short input and a trailing-material error for long
-    /// input.
+    /// Returns a truncation error for short input and a trailing-material error for long input.
     pub fn from_raw(input: &[u8]) -> Result<Self, CesrError> {
         let parsed = Self::parse_raw_prefix(input)?;
         reject_trailing("CESR sequence raw material", input.len(), parsed.consumed)?;

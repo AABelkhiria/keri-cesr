@@ -4,10 +4,9 @@ use std::{error::Error, fmt};
 
 use crate::CesrError;
 
-/// Errors produced while validating or operating on cryptographic material.
+/// Errors from validating or using cryptographic material.
 ///
-/// Variants distinguish semantic code failures from lower-level CESR parsing and encoding errors.
-/// Error messages contain only bounded public derivation-code text and structural context.
+/// Messages carry only public derivation codes and structural context, never key material.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum CryptoError {
@@ -21,7 +20,7 @@ pub enum CryptoError {
         /// Rejected, bounded derivation code.
         code: &'static str,
     },
-    /// Qualified material selected a digest algorithm not implemented by the pinned reference.
+    /// Qualified material selected an unsupported digest algorithm.
     UnsupportedDigestAlgorithm {
         /// Rejected, bounded digest derivation code.
         code: &'static str,
@@ -31,7 +30,7 @@ pub enum CryptoError {
         /// Rejected, bounded derivation code.
         code: &'static str,
     },
-    /// Qualified material selected a verification algorithm absent from the pinned reference.
+    /// Qualified material selected an unsupported verification algorithm.
     UnsupportedVerificationAlgorithm {
         /// Rejected, bounded verification-key derivation code.
         code: &'static str,
@@ -51,7 +50,7 @@ pub enum CryptoError {
         /// Rejected, bounded derivation code.
         code: &'static str,
     },
-    /// Qualified material selected a private signing algorithm absent from the pinned reference.
+    /// Qualified material selected an unsupported signing algorithm.
     UnsupportedSigningAlgorithm {
         /// Rejected, bounded signing-seed derivation code.
         code: &'static str,
@@ -100,21 +99,19 @@ pub enum CryptoError {
     },
     /// Sealed-box opening or recovered-plaintext validation failed.
     ///
-    /// This variant deliberately carries no source or stage detail: authentication failure,
-    /// malformed sealed-box framing, and unexpected recovered-plaintext shape are reported
-    /// identically so the error cannot be used as a decryption oracle.
+    /// Carries no stage detail, so that it cannot serve as a decryption oracle.
     DecryptionFailed {
         /// Stable algorithm name without secret material.
         algorithm: &'static str,
     },
-    /// A deterministic key-derivation path exceeds the documented byte ceiling.
+    /// A key-derivation path exceeds the byte limit.
     DerivationPathTooLong {
         /// Maximum accepted UTF-8 byte length.
         maximum: usize,
         /// Supplied UTF-8 byte length.
         actual: usize,
     },
-    /// Memory required by the selected key-derivation profile could not be reserved.
+    /// Memory for the key-derivation profile could not be reserved.
     KeyDerivationMemoryUnavailable {
         /// Number of bytes required by the selected profile.
         required: usize,

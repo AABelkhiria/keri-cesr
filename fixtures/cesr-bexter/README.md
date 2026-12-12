@@ -14,16 +14,12 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_bexter.mjs
 ```
 
-`cases` covers every upstream `bexter.test.ts` example and a path-shaped dependent example.
-`boundary_cases` records the exact final small-code and first large-code artifacts; their inputs are
-deterministic repetitions described by `input_pattern` and `input_length`. The fixture intentionally
-records complete raw, qb64, and qb2 bytes even for those boundary cases.
+`cases` covers every upstream `bexter.test.ts` example plus a path-shaped one. `boundary_cases`
+records the last small-code and first large-code artifacts; `input_pattern` and `input_length`
+describe their inputs.
 
-`qb2_hex` is decoded from reference-produced qb64 with the pinned Base64 helper because the
-reference `Matter._bexfil` path is unimplemented. `parsed_canonical_text` proves that the pinned
-`Bexter` accepts its own qb64 output. Inputs `AAAA` and `ABBB` record the reference's documented
-leading-`A` ambiguity rather than silently treating constructor text as canonical. `stream_case`
-records the reference parser's accidental inclusion of trailing text; Rust exposes prefix parsing
-explicitly and makes its whole-input constructor reject the suffix. The reference also accepts a
-truncated variable encoding into an object that cannot be re-encoded; Rust rejects it before value
-construction.
+`qb2_hex` is decoded from reference qb64 because `Matter._bexfil` is unimplemented.
+`parsed_canonical_text` shows that `Bexter` accepts its own qb64. `AAAA` and `ABBB` record the
+leading-`A` ambiguity. `stream_case` records the reference parser keeping trailing text; Rust
+rejects the suffix in whole-input constructors. Rust also rejects a truncated variable encoding that
+the reference accepts but cannot re-encode.

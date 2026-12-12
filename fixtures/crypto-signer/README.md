@@ -9,15 +9,12 @@
 - Upstream sources: `src/keri/core/{signer,matter,verfer,cigar,siger,indexer}.ts` and
   `test/core/signer.test.ts`.
 
-The deterministic input seed is the 32-byte sequence `00 01 ... 1f`; it is public test material
-and must never be used as a production secret. The serialization is UTF-8
-`abcdefghijklmnopqrstuvwxyz0123456789`. Raw seed, verifier, serialization, and signature fields are
-lowercase hexadecimal. `qb64` fields are canonical unpadded URL-safe Base64 with their CESR code;
-`qb64_bytes_hex` is its UTF-8 byte encoding. `qb2_hex` is obtained by decoding reference-produced
-`qb64`, because the pinned TypeScript qualified-binary constructors are unfinished.
+The seed is the 32 bytes `00 01 ... 1f`, public test material that must never be a production secret.
+The serialization is UTF-8 `abcdefghijklmnopqrstuvwxyz0123456789`; binary fields are lowercase
+hexadecimal. `qb64_bytes_hex` is the UTF-8 of qb64; `qb2_hex` is decoded from reference qb64 because
+the qb2 constructors are unfinished.
 
-Successful cases pin transferable/non-transferable verifier derivation, unindexed signing, and all
-Ed25519 small/big current-only/both-list code-selection branches. Rejected cases record the exact
-TypeScript error category/message and the corresponding stable Rust error category. The quirks
-section records reference truncation of excess seed bytes, ignored `ondex` in current-only mode,
-and the intentional Rust secret-exposure hardening.
+Successful cases pin verifier derivation for both transferabilities, unindexed signing, and every
+Ed25519 indexed code-selection branch. Rejected cases map TypeScript errors to Rust categories.
+Quirks cover truncated excess seed bytes, `ondex` ignored in current-only mode, and Rust's secret
+exposure hardening.

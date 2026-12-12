@@ -1,9 +1,7 @@
 //! CESR-qualified indexed and unindexed signatures with optional verifier association.
 //!
-//! The pinned TypeScript `Cigar` and `Siger` types inherit generic material classes and expose a
-//! mutable optional verifier. This module instead validates each signature code, composes the
-//! corresponding CESR material engine, and associates a verifier immutably only when its algorithm
-//! matches.
+//! Unlike the reference's mutable `Cigar`/`Siger` verifier, a verifier is attached immutably and
+//! only when its algorithm matches.
 
 use std::{fmt, str::FromStr};
 
@@ -33,7 +31,7 @@ pub enum SignatureAlgorithm {
 }
 
 impl SignatureAlgorithm {
-    /// Returns a stable, non-secret algorithm name for diagnostics.
+    /// Stable algorithm name for diagnostics.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -44,13 +42,10 @@ impl SignatureAlgorithm {
     }
 }
 
-/// One immutable, fixed-width CESR unindexed signature.
+/// Fixed-width 64-byte CESR unindexed signature.
 ///
-/// Construction validates the derivation code and exact 64-byte width. It does not claim that the
-/// bytes authenticate a message; cryptographic verification remains the associated
-/// [`VerificationKey`]'s responsibility. A verifier may be attached only when its algorithm
-/// matches the signature code. secp256k1 material can be represented for wire compatibility even
-/// though the pinned reference has no corresponding verifier implementation.
+/// Construction does not verify the bytes; that is the [`VerificationKey`]'s job. secp256k1 is
+/// representable for wire compatibility although the reference has no verifier for it.
 ///
 /// ```
 /// use keri_cesr::crypto::signature::{SignatureAlgorithm, UnindexedSignature};
@@ -63,7 +58,7 @@ impl SignatureAlgorithm {
 /// # }
 /// ```
 ///
-/// Invalid signature state cannot be assembled directly:
+/// Fields cannot be set directly:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::signature::{SignatureAlgorithm, UnindexedSignature};
@@ -88,14 +83,11 @@ pub struct ParsedUnindexedSignature {
     consumed: usize,
 }
 
-/// One immutable CESR indexed signature.
+/// CESR indexed signature.
 ///
-/// The derivation code determines the signature algorithm, current/prior-list scope, raw byte
-/// width, and index widths. Construction delegates those wire invariants to the verified CESR
-/// indexed-material engine. It does not claim that the bytes authenticate a message; verification
-/// remains the associated [`VerificationKey`]'s responsibility. Ed448 and secp256k1 material can
-/// be represented for wire compatibility, but no compatible verification key exists in the
-/// pinned reference.
+/// The code fixes the algorithm, list scope, raw width, and index widths. Construction does not
+/// verify the bytes; that is the [`VerificationKey`]'s job. Ed448 and secp256k1 are representable
+/// for wire compatibility although the reference has no verifier for them.
 ///
 /// ```
 /// use keri_cesr::indexer::IndexerCode;
@@ -115,7 +107,7 @@ pub struct ParsedUnindexedSignature {
 /// # }
 /// ```
 ///
-/// Invalid indexed-signature state cannot be assembled directly:
+/// Fields cannot be set directly:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::signature::IndexedSignature;
@@ -170,8 +162,8 @@ impl IndexedSignature {
     ///
     /// # Errors
     ///
-    /// Returns a typed CESR error for a table-only code, wrong raw width, invalid index, invalid
-    /// current/prior relationship, or arithmetic overflow.
+    /// Returns a typed CESR error for a table-only code, wrong width, invalid indices, or
+    /// overflow.
     pub fn from_raw(
         code: IndexerCode,
         index: u32,
@@ -316,13 +308,10 @@ impl IndexedSignature {
 
     /// Returns this signature with a compatible verifier associated.
     ///
-    /// This consumes and returns the signature so association is explicit and cannot be changed
-    /// through shared references.
-    ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::SignatureVerifierMismatch`] when the verifier algorithm differs from
-    /// the indexed-signature algorithm or no verifier implementation exists for that algorithm.
+    /// Returns [`CryptoError::SignatureVerifierMismatch`] when the algorithms differ or no
+    /// verifier exists for the algorithm.
     pub fn with_verifier(mut self, verifier: VerificationKey) -> Result<Self, CryptoError> {
         if !indexed_algorithms_match(self.algorithm, verifier.algorithm()) {
             return Err(CryptoError::SignatureVerifierMismatch {
@@ -544,13 +533,10 @@ impl UnindexedSignature {
 
     /// Returns this signature with a compatible verifier associated.
     ///
-    /// This consumes and returns the signature so association is explicit and cannot be changed
-    /// through shared references.
-    ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::SignatureVerifierMismatch`] when the verifier algorithm differs from
-    /// the signature code, or when a secp256k1 signature is paired with an unsupported key kind.
+    /// Returns [`CryptoError::SignatureVerifierMismatch`] when the algorithms differ, including
+    /// any secp256k1 pairing.
     pub fn with_verifier(mut self, verifier: VerificationKey) -> Result<Self, CryptoError> {
         if !algorithms_match(self.algorithm, verifier.algorithm()) {
             return Err(CryptoError::SignatureVerifierMismatch {
@@ -573,7 +559,7 @@ impl UnindexedSignature {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64(&self) -> Result<String, CryptoError> {
         Ok(self.material()?.qb64()?)
     }
@@ -582,7 +568,7 @@ impl UnindexedSignature {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64_bytes(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb64_bytes()?)
     }
@@ -591,7 +577,7 @@ impl UnindexedSignature {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb2(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb2()?)
     }

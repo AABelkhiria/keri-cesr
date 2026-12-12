@@ -8,9 +8,7 @@ const B64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
 
 /// Maximum decoded byte length accepted by [`decode_url_safe`].
 ///
-/// This prevents a generic decoder call from allocating an unbounded amount of
-/// memory. Protocol parsers remain responsible for applying their smaller,
-/// material-specific limits before calling the decoder.
+/// Bounds allocation; parsers apply their smaller material limits first.
 pub const MAX_DECODED_BYTES: usize = 16 * 1024 * 1024;
 
 /// Maximum number of Base64 digits needed to represent a `u64`.
@@ -18,8 +16,7 @@ pub const MAX_U64_B64_DIGITS: usize = 11;
 
 /// Encodes bytes as canonical, unpadded URL-safe Base64.
 ///
-/// Empty input is encoded as an empty string, matching the upstream helper and
-/// RFC 4648.
+/// Empty input encodes as an empty string.
 ///
 /// ```
 /// use keri_cesr::base64::encode_url_safe;
@@ -33,9 +30,8 @@ pub fn encode_url_safe(input: &[u8]) -> String {
 
 /// Decodes canonical padded or unpadded URL-safe Base64.
 ///
-/// The decoder rejects the standard `+` and `/` alphabet, partial or excess
-/// padding, non-zero trailing bits, and decoded output larger than
-/// [`MAX_DECODED_BYTES`]. Empty text decodes to empty bytes.
+/// Rejects the standard `+` and `/` alphabet, bad padding, non-zero trailing bits, and output
+/// larger than [`MAX_DECODED_BYTES`]. Empty text decodes to empty bytes.
 ///
 /// # Errors
 ///
@@ -55,8 +51,7 @@ pub fn decode_url_safe(input: &str) -> Result<Vec<u8>, CesrError> {
 
 /// Decodes canonical URL-safe Base64 with a caller-selected output limit.
 ///
-/// `maximum_decoded_length` is capped at [`MAX_DECODED_BYTES`]. This lets a
-/// protocol parser apply a smaller material-specific bound before allocation.
+/// `maximum_decoded_length` is capped at [`MAX_DECODED_BYTES`].
 ///
 /// # Errors
 ///
@@ -98,15 +93,12 @@ pub fn decode_url_safe_bounded(input: &str, maximum_decoded_length: usize) -> Re
 
 /// Encodes a `u64` using the CESR URL-safe Base64 digit alphabet.
 ///
-/// `minimum_width` left-pads the result with `A` digits. A zero width returns
-/// an empty string only for value zero, retaining the useful upstream edge
-/// case without silently discarding a non-zero value.
+/// `minimum_width` left-pads with `A` digits. Zero width encodes only the value zero, as `""`.
 ///
 /// # Errors
 ///
-/// Returns [`CesrError::InvalidLength`] when `minimum_width` is greater than
-/// [`MAX_U64_B64_DIGITS`], or [`CesrError::ValueDoesNotFit`] when a non-zero
-/// value is requested with zero width.
+/// Returns [`CesrError::InvalidLength`] when `minimum_width` exceeds [`MAX_U64_B64_DIGITS`], or
+/// [`CesrError::ValueDoesNotFit`] for a non-zero value at zero width.
 ///
 /// ```
 /// use keri_cesr::{CesrError, base64::{decode_u64, encode_u64}};
@@ -164,13 +156,11 @@ pub fn encode_u64(value: u64, minimum_width: u8) -> Result<String, CesrError> {
 
 /// Decodes CESR URL-safe Base64 digits into a `u64`.
 ///
-/// Leading `A` digits are accepted because fixed-width CESR fields use them as
-/// zero padding.
+/// Leading `A` digits are accepted as the zero padding of fixed-width fields.
 ///
 /// # Errors
 ///
-/// Returns [`CesrError`] for empty input, invalid alphabet bytes, more than 11
-/// digits, or arithmetic overflow.
+/// Returns [`CesrError`] for empty input, invalid bytes, more than 11 digits, or overflow.
 pub fn decode_u64(input: &str) -> Result<u64, CesrError> {
     if input.is_empty() {
         return Err(CesrError::EmptyInput {

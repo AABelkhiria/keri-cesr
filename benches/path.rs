@@ -1,4 +1,4 @@
-//! Microbenchmarks for SAD-path construction, composition, and attacker-facing parsing.
+//! Benchmarks for SAD-path construction, composition, and attacker-facing parsing.
 
 use std::hint::black_box;
 

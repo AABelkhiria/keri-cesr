@@ -1,8 +1,4 @@
-//! CESR-qualified public verification keys and detached-signature verification.
-//!
-//! The pinned TypeScript `Verfer` supports Ed25519 and ECDSA over NIST P-256. This module models
-//! algorithm and transferability separately, validates public-key points during construction, and
-//! composes the qualified-material engine without exposing a generic crypto-material hierarchy.
+//! CESR-qualified public verification keys (the reference's `Verfer`) for Ed25519 and P-256.
 
 use std::{fmt, str::FromStr};
 
@@ -23,18 +19,18 @@ pub const P256_PUBLIC_KEY_SIZE: usize = 33;
 /// Raw byte width of both supported detached-signature encodings.
 pub const SIGNATURE_SIZE: usize = 64;
 
-/// A public-key verification algorithm supported by the pinned signify-ts reference.
+/// A public-key verification algorithm.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum VerificationAlgorithm {
     /// Ed25519 detached signatures.
     Ed25519,
-    /// ECDSA over NIST P-256 with SHA-256 over the complete serialization.
+    /// ECDSA over NIST P-256 with SHA-256 over the whole serialization.
     EcdsaP256,
 }
 
 impl VerificationAlgorithm {
-    /// Returns a stable, non-secret algorithm name for diagnostics.
+    /// Returns a stable algorithm name for diagnostics.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -43,7 +39,7 @@ impl VerificationAlgorithm {
         }
     }
 
-    /// Returns the exact raw public-key width.
+    /// Returns the raw public-key width.
     #[must_use]
     pub const fn public_key_size(self) -> usize {
         match self {
@@ -63,7 +59,7 @@ pub enum KeyTransferability {
 }
 
 impl KeyTransferability {
-    /// Returns whether this value denotes a transferable key.
+    /// Returns whether the key is transferable.
     #[must_use]
     pub const fn is_transferable(self) -> bool {
         matches!(self, Self::Transferable)
@@ -98,17 +94,13 @@ impl VerificationMaterial {
     }
 }
 
-/// One immutable, CESR-qualified public verification key.
+/// A CESR-qualified public verification key.
 ///
-/// Construction validates the derivation code, exact raw width, Ed25519 point and weak-key rules,
-/// or compressed SEC1 P-256 point. Encoded parsers additionally require canonical CESR spelling.
-/// Signature verification returns a typed error for malformed or unauthentic input.
+/// Construction validates the code, width, and point (Ed25519 weak keys, compressed SEC1 P-256).
 ///
-/// P-256 uses SHA-256 over the complete serialization. This deliberately rejects the pinned
-/// TypeScript `Verfer` behavior, which passes arbitrary serialization bytes to a prehash API and
-/// authenticates only their leftmost 32 bytes when longer. The compatibility fixture records both
-/// the unsafe reference signature and a safe signature made by its pinned Noble primitive with
-/// explicit full-message hashing.
+/// P-256 hashes the whole serialization with SHA-256. The TypeScript `Verfer` instead passes the
+/// bytes to a prehash API, authenticating only the leftmost 32 bytes of longer input; that is
+/// deliberately not reproduced.
 ///
 /// ```
 /// use keri_cesr::crypto::verifier::VerificationKey;
@@ -131,7 +123,7 @@ impl VerificationMaterial {
 /// # }
 /// ```
 ///
-/// Invalid verification-key state cannot be assembled directly:
+/// Fields are private:
 ///
 /// ```compile_fail
 /// use keri_cesr::crypto::verifier::{KeyTransferability, VerificationKey};
@@ -155,7 +147,7 @@ pub struct ParsedVerificationKey {
 }
 
 impl ParsedVerificationKey {
-    /// Returns the parsed verification key by reference.
+    /// Returns the parsed key.
     #[must_use]
     pub const fn key(&self) -> &VerificationKey {
         &self.key
@@ -167,7 +159,7 @@ impl ParsedVerificationKey {
         self.consumed
     }
 
-    /// Separates the key from its consumed input length.
+    /// Returns the key and consumed length.
     #[must_use]
     pub fn into_parts(self) -> (VerificationKey, usize) {
         (self.key, self.consumed)
@@ -175,12 +167,11 @@ impl ParsedVerificationKey {
 }
 
 impl VerificationKey {
-    /// Constructs one verification key from exact raw public-key bytes.
+    /// Constructs a key from exact raw public-key bytes.
     ///
     /// # Errors
     ///
-    /// Returns a typed truncation/trailing-material error for the wrong width or an invalid-key
-    /// error when the bytes do not encode a safe public point.
+    /// Returns a typed error for the wrong width or an unsafe public point.
     pub fn from_raw(
         algorithm: VerificationAlgorithm,
         transferability: KeyTransferability,
@@ -191,7 +182,7 @@ impl VerificationKey {
         Ok(parsed.key)
     }
 
-    /// Parses one fixed-width verification key from the beginning of a raw byte stream.
+    /// Parses one key from the beginning of a raw byte stream.
     ///
     /// # Errors
     ///
@@ -208,7 +199,7 @@ impl VerificationKey {
         )?)
     }
 
-    /// Parses one canonical qb64 verification key from the beginning of `input`.
+    /// Parses one qb64 key from the beginning of `input`.
     ///
     /// # Errors
     ///
@@ -217,7 +208,7 @@ impl VerificationKey {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64(input)?)
     }
 
-    /// Parses exactly one canonical qb64 verification key.
+    /// Parses exactly one qb64 key.
     ///
     /// # Errors
     ///
@@ -228,7 +219,7 @@ impl VerificationKey {
         Ok(parsed.key)
     }
 
-    /// Parses one UTF-8 qb64 verification key from the beginning of a byte stream.
+    /// Parses one UTF-8 qb64 key from the beginning of a byte stream.
     ///
     /// # Errors
     ///
@@ -237,7 +228,7 @@ impl VerificationKey {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64_bytes(input)?)
     }
 
-    /// Parses exactly one UTF-8 qb64 verification key from bytes.
+    /// Parses exactly one UTF-8 qb64 key.
     ///
     /// # Errors
     ///
@@ -248,7 +239,7 @@ impl VerificationKey {
         Ok(parsed.key)
     }
 
-    /// Parses one canonical qualified-binary (`qb2`) verification key from the input prefix.
+    /// Parses one qb2 key from the beginning of `input`.
     ///
     /// # Errors
     ///
@@ -257,7 +248,7 @@ impl VerificationKey {
         Self::from_parsed_material(QualifiedMaterial::parse_qb2(input)?)
     }
 
-    /// Parses exactly one canonical qualified-binary (`qb2`) verification key.
+    /// Parses exactly one qb2 key.
     ///
     /// # Errors
     ///
@@ -268,13 +259,13 @@ impl VerificationKey {
         Ok(parsed.key)
     }
 
-    /// Returns the validated verification algorithm.
+    /// Returns the algorithm.
     #[must_use]
     pub const fn algorithm(&self) -> VerificationAlgorithm {
         self.material.algorithm()
     }
 
-    /// Returns the key's transferability classification.
+    /// Returns the transferability.
     #[must_use]
     pub const fn transferability(&self) -> KeyTransferability {
         self.transferability
@@ -286,13 +277,13 @@ impl VerificationKey {
         self.transferability.is_transferable()
     }
 
-    /// Returns the key's exact CESR derivation code.
+    /// Returns the derivation code.
     #[must_use]
     pub const fn code(&self) -> DerivationCode {
         code_for(self.algorithm(), self.transferability)
     }
 
-    /// Returns the exact public verification-key bytes.
+    /// Returns the raw public-key bytes.
     #[must_use]
     pub const fn raw(&self) -> &[u8] {
         self.material.raw()
@@ -302,7 +293,7 @@ impl VerificationKey {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64(&self) -> Result<String, CryptoError> {
         Ok(self.material()?.qb64()?)
     }
@@ -311,7 +302,7 @@ impl VerificationKey {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb64_bytes(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb64_bytes()?)
     }
@@ -320,22 +311,20 @@ impl VerificationKey {
     ///
     /// # Errors
     ///
-    /// Returns a typed error if the shared fixed-code table is internally inconsistent.
+    /// Returns a typed error only if the code table is inconsistent.
     pub fn qb2(&self) -> Result<Vec<u8>, CryptoError> {
         Ok(self.material()?.qb2()?)
     }
 
-    /// Verifies a detached 64-byte signature over the complete serialization.
+    /// Verifies a detached 64-byte signature over the whole serialization.
     ///
-    /// Ed25519 uses strict verification, including weak-key and scalar-malleability checks. P-256
-    /// hashes the complete serialization with SHA-256 and accepts the high-S and low-S encodings
-    /// supported by the pinned P-256 primitive.
+    /// Ed25519 verifies strictly (weak keys, scalar malleability). P-256 hashes with SHA-256 and
+    /// accepts both high-S and low-S signatures.
     ///
     /// # Errors
     ///
-    /// Returns [`CryptoError::InvalidSignatureLength`] for a wrong-width signature,
-    /// [`CryptoError::InvalidSignatureEncoding`] for invalid P-256 scalars, or
-    /// [`CryptoError::VerificationFailed`] when authentication fails.
+    /// Returns [`CryptoError::InvalidSignatureLength`], [`CryptoError::InvalidSignatureEncoding`]
+    /// for invalid P-256 scalars, or [`CryptoError::VerificationFailed`].
     pub fn verify(&self, signature: &[u8], serialization: &[u8]) -> Result<(), CryptoError> {
         if signature.len() != SIGNATURE_SIZE {
             return Err(CryptoError::InvalidSignatureLength {

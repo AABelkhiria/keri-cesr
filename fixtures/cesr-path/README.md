@@ -15,21 +15,15 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_path.mjs
 ```
 
-`cases` covers every upstream unit example, the documented mixed string/integer example, and the
-path used to frame exchange embed attachments. `boundary_cases` records complete exact artifacts
-for the final small-code and first large-code path. Deterministic repeated components are described
-by `component_pattern` and `component_length`.
+`cases` covers every upstream example, the mixed string/integer example, and the exchange embed
+path. `boundary_cases` records the last small-code and first large-code paths, described by
+`component_pattern` and `component_length`.
 
-`qb2_hex` is decoded from reference-produced qb64 with the pinned Base64 helper because the
-reference `Matter._bexfil` path is unimplemented. `parsed_components` proves that the pinned
-`Pather` accepts its own qb64 output. `stream_case` records the reference parser's accidental
-inclusion of trailing material; Rust exposes prefix consumption explicitly and rejects suffixes in
-strict constructors.
+`qb2_hex` is decoded from reference qb64 because `Matter._bexfil` is unimplemented.
+`parsed_components` shows that `Pather` accepts its own qb64. `stream_case` records the reference
+parser keeping trailing material; Rust rejects suffixes in strict constructors.
 
-The pinned TypeScript source explicitly leaves `root`, `strip`, `startswith`, `tail`, and `resolve`
-as TODO. Those Rust operations are unit/property tested against component-boundary semantics and
-are not presented as TypeScript cross-language evidence. The fixture records three component edge
-cases. An internal empty component round-trips and is modeled by Rust as an identity traversal
-step. A leading empty component and a component containing `-` lose their original boundaries in
-the reference; Rust rejects those ambiguous forms. Text without a leading `-` can construct a
-reference object but fails when its path is read; Rust rejects it at construction.
+`root`, `strip`, `startswith`, `tail`, and `resolve` are TODO upstream, so the Rust versions are only
+unit and property tested. An internal empty component round-trips. A leading empty component or one
+containing `-` loses its boundaries in the reference, and text without a leading `-` fails on read;
+Rust rejects all three at construction.

@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for indexed CESR material.
+//! Property and near-miss tests for indexed CESR material.
 
 use keri_cesr::{
     CesrError,

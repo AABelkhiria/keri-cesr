@@ -1,9 +1,6 @@
 //! Canonical CESR material for URL-safe Base64 text.
 //!
-//! The pinned TypeScript reference calls this material `Bexter`. The Rust API uses
-//! [`Base64Text`] to expose the domain concept without reproducing the reference's class
-//! hierarchy. Text is restricted to the unpadded URL-safe Base64 alphabet and encoded with one of
-//! the six `BexDex` derivation codes.
+//! The reference's `Bexter`: unpadded URL-safe Base64 text under one of the six `BexDex` codes.
 
 use std::{fmt, str::FromStr};
 
@@ -17,15 +14,13 @@ use crate::{
 
 /// Largest Base64-text input accepted by [`Base64Text::new`].
 ///
-/// This is the longest text whose decoded raw representation fits the generic qualified-material
-/// allocation bound. The limit is below CESR's four-character soft-size maximum.
+/// The longest text whose raw form fits the qualified-material bound, below CESR's soft-size maximum.
 pub const MAX_BASE64_TEXT_CHARS: usize = (MAX_RAW_MATERIAL_BYTES / 3) * 4 + (MAX_RAW_MATERIAL_BYTES % 3);
 
 /// Validated URL-safe Base64 text encoded as CESR qualified material.
 ///
-/// Input text may contain only `A-Z`, `a-z`, `0-9`, `-`, and `_`; padding is never accepted.
-/// Empty text is valid and encodes as `4AAA`. As in the pinned reference, a leading `A` is
-/// ambiguous for certain lengths: for example, `ABBB` and `BBB` both canonicalize to `BBB` and
+/// Text may contain only `A-Z`, `a-z`, `0-9`, `-`, and `_`, without padding. Empty text encodes as
+/// `4AAA`. As in the reference, a leading `A` is ambiguous at some lengths: `ABBB` and `BBB` both
 /// encode as `4AABABBB`.
 ///
 /// ```
@@ -91,13 +86,12 @@ impl ParsedBase64Text {
 impl Base64Text {
     /// Constructs canonical CESR material from URL-safe Base64 text.
     ///
-    /// The smallest applicable `BexDex` form is selected automatically, including the lead-byte
-    /// variant determined by the text length.
+    /// Selects the smallest `BexDex` code and the lead-byte variant for the length.
     ///
     /// # Errors
     ///
-    /// Returns a typed error when `text` contains a byte outside the unpadded URL-safe Base64
-    /// alphabet, exceeds [`MAX_BASE64_TEXT_CHARS`], or cannot satisfy a shared material invariant.
+    /// Returns a typed error when `text` is not unpadded URL-safe Base64, exceeds
+    /// [`MAX_BASE64_TEXT_CHARS`], or breaks a material invariant.
     pub fn new(text: &str) -> Result<Self, CesrError> {
         validate_text(text)?;
         let remainder = text.len() % 4;
@@ -137,14 +131,12 @@ impl Base64Text {
 
     /// Constructs Base64-text material from exact raw bytes and a `BexDex` code.
     ///
-    /// The code is normalized to the raw length's lead-byte variant. A large input code preserves
-    /// the large form; a small code upgrades automatically when its two-character size field is
-    /// insufficient.
+    /// The code is normalized to the raw length's lead-byte variant. A large code stays large; a
+    /// small code upgrades when its two-character size field is too small.
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError::InvalidBase64TextCode`] for another code family and otherwise forwards
-    /// bounded material-construction errors.
+    /// Returns [`CesrError::InvalidBase64TextCode`] for another code family, or a material error.
     pub fn from_raw(code: DerivationCode, raw: &[u8]) -> Result<Self, CesrError> {
         validate_code(code)?;
         Ok(Self {
@@ -156,8 +148,7 @@ impl Base64Text {
     ///
     /// # Errors
     ///
-    /// Returns a typed material error or [`CesrError::InvalidBase64TextCode`] when the parsed code
-    /// is not in `BexDex`.
+    /// Returns a typed material error or [`CesrError::InvalidBase64TextCode`].
     pub fn parse_qb64(input: &str) -> Result<ParsedBase64Text, CesrError> {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64(input)?)
     }
@@ -197,8 +188,7 @@ impl Base64Text {
     ///
     /// # Errors
     ///
-    /// Returns a typed material error or [`CesrError::InvalidBase64TextCode`] for another code
-    /// family.
+    /// Returns a typed material error or [`CesrError::InvalidBase64TextCode`].
     pub fn parse_qb2(input: &[u8]) -> Result<ParsedBase64Text, CesrError> {
         Self::from_parsed_material(QualifiedMaterial::parse_qb2(input)?)
     }
@@ -228,8 +218,7 @@ impl Base64Text {
 
     /// Returns the encoded size in three-byte triplets.
     ///
-    /// Safe `Base64Text` construction always produces `Some`; the optional form mirrors the shared
-    /// material engine without fabricating a fallback value if an internal invariant regresses.
+    /// Always `Some` for a constructed value; `None` only if an internal invariant breaks.
     #[must_use]
     pub const fn variable_size(&self) -> Option<u32> {
         self.material.variable_size()
@@ -246,8 +235,7 @@ impl Base64Text {
 
     /// Returns the canonical URL-safe Base64 text without its CESR leader.
     ///
-    /// The returned text may be shorter than the constructor input for the documented leading-`A`
-    /// ambiguity.
+    /// May be shorter than the constructor input because of the leading-`A` ambiguity.
     ///
     /// # Errors
     ///

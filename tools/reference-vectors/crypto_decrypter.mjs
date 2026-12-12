@@ -1,4 +1,4 @@
-// Generates and checks X25519 decrypter vectors against the compiled pinned signify-ts checkout.
+// Generates and checks X25519 decrypter vectors from the pinned signify-ts.
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { Cipher } from "./node_modules/signify-ts/dist/keri/core/cipher.js";
@@ -25,7 +25,7 @@ const cryptSeed = new Uint8Array([
   104, 44, 35, 124, 138, 112, 34, 18, 196, 51, 116, 50, 166, 225, 24, 25, 240,
   102, 50, 44, 121, 196, 194, 49, 64, 245, 64, 21, 46, 162, 26, 207,
 ]);
-// Stored fully qualified ciphertexts from the pinned test (stable across nonces).
+// Stored ciphertexts from the pinned test.
 const storedSeedCipherQb64 =
   "PM9jOGWNYfjM_oLXJNaQ8UlFSAV5ACjsUY7J16xfzrlpc9Ve3A5WYrZ4o_NHtP5lhp78Usspl9fyFdnCdItNd5JyqZ6dt8SXOt6TOqOCs-gy0obrwFkPPqBvVkEw";
 const storedSaltCipherQb64 =
@@ -79,21 +79,20 @@ const recoveredSalter = fromSeedParam.decrypt(b(storedSaltCipherQb64));
 const rustSeedRecovered = fromRaw.decrypt(b(rustSeedCipherQb64), null, true);
 const rustSaltRecovered = fromRaw.decrypt(b(rustSaltCipherQb64));
 
-// Quirk material: excess raw is silently truncated by the Matter base class.
+// Quirk: Matter truncates excess raw.
 const excessRaw = new Uint8Array(33);
 excessRaw.set(x25519Private);
 excessRaw.set([0xaa], 32);
 const truncated = new Decrypter({ raw: excessRaw });
 
-// Quirk material: an authenticated sealed box wrapping non-seed qualified material is labeled a
-// seed cipher by the reference encrypter; decrypting it throws a Signer construction error that is
-// distinguishable from an authentication failure.
+// Quirk: a box wrapping non-seed material is labeled a seed cipher, and opening it throws a Signer
+// error distinguishable from an authentication failure.
 const encrypter = new Encrypter({
   raw: libsodium.crypto_sign_ed25519_pk_to_curve25519(keypair.publicKey),
 });
 const digest = new Matter({ raw: new Uint8Array(32), code: MtrDex.Blake3_256 });
 const wrongShapeCipher = encrypter.encrypt(digest.qb64b);
-// Quirk material: a tampered stored ciphertext fails inside libsodium with a different error.
+// Quirk: a tampered ciphertext fails inside libsodium with a different error.
 const tamperedRaw = Uint8Array.from(storedSeedCipher.raw);
 tamperedRaw[0] ^= 0x01;
 const tamperedCipher = new Cipher({ raw: tamperedRaw, code: MtrDex.X25519_Cipher_Seed });

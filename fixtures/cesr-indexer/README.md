@@ -14,14 +14,10 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/cesr_indexer.mjs
 ```
 
-Inputs are deterministic arithmetic byte sequences; no randomness or secret material is involved.
-Every fixed indexed-signature code is constructed and parsed by the reference. Rejected cases record
-the TypeScript error category and the stable Rust category. `qb2_hex` is derived by applying the
-pinned reference Base64 decoder to reference-produced `qb64`, because `Indexer._bexfil` explicitly
-throws for every input at this revision.
+Inputs are deterministic byte sequences. Every fixed indexed-signature code is built and parsed by
+the reference; rejected cases record the TypeScript and Rust error categories. `qb2_hex` is decoded
+from reference qb64 because `Indexer._bexfil` always throws.
 
-The fixture also records two observable reference defects. `Indexer._rawSize('A')` reports 86 even
-though construction requires 64 bytes, due to misplaced parentheses. More importantly,
-`IndexedBothSigCodex` omits both-list secp256r1 codes `E` and `2E`; omitting `ondex` for `2E` thus
-encodes zero rather than the current index. Rust uses the declared both-list semantics and records
-the resulting intentional byte divergence in `reference_quirks`.
+Two reference defects are recorded. `Indexer._rawSize('A')` reports 86 instead of 64.
+`IndexedBothSigCodex` omits the both-list secp256r1 codes `E` and `2E`, so omitting `ondex` for `2E`
+encodes zero; Rust uses both-list semantics, and `reference_quirks` records the divergence.

@@ -1,8 +1,6 @@
 //! Exact unsigned CESR numeric material.
 //!
-//! CESR numbers use the smallest fixed-width numeric derivation code capable of carrying the
-//! value. Unlike the pinned JavaScript reference, this module represents the complete protocol
-//! range exactly with `u128`.
+//! Numbers use the smallest fixed-width numeric code that fits the value, over the full `u128` range.
 
 use std::{fmt, str::FromStr};
 
@@ -18,8 +16,7 @@ pub const MAX_NUMBER_HEX_DIGITS: usize = 32;
 
 /// An exact unsigned CESR number in the protocol's full 128-bit range.
 ///
-/// The numeric value is the only stored state. Its derivation code and raw width are selected
-/// canonically whenever the value is encoded, so a safe value cannot retain a non-minimal form.
+/// Only the value is stored; code and width are chosen on encoding, so the form is always minimal.
 ///
 /// ```
 /// use keri_cesr::{CesrError, code::DerivationCode, number::CesrNumber};
@@ -78,7 +75,7 @@ impl CesrNumber {
 
     /// Constructs an exact number.
     ///
-    /// Every `u128` value is valid CESR numeric material, so construction is infallible.
+    /// Every `u128` is valid, so this is infallible.
     #[must_use]
     pub const fn new(value: u128) -> Self {
         Self { value }
@@ -86,8 +83,8 @@ impl CesrNumber {
 
     /// Parses complete, unsigned hexadecimal text.
     ///
-    /// Upper- and lowercase digits and leading zeroes are accepted. Signs, whitespace, `0x`
-    /// prefixes, partial parses, empty text, and input wider than 32 digits are rejected.
+    /// Accepts either case and leading zeroes. Rejects signs, whitespace, `0x`, empty text, and more
+    /// than 32 digits.
     ///
     /// # Errors
     ///
@@ -127,8 +124,7 @@ impl CesrNumber {
     ///
     /// # Errors
     ///
-    /// Returns a typed material error, rejects nonnumeric codes, and rejects a numeric code wider
-    /// than the decoded value requires.
+    /// Returns a typed material error, including for nonnumeric or non-minimal codes.
     pub fn parse_qb64(input: &str) -> Result<ParsedNumber, CesrError> {
         Self::from_parsed_material(QualifiedMaterial::parse_qb64(input)?)
     }
@@ -168,8 +164,7 @@ impl CesrNumber {
     ///
     /// # Errors
     ///
-    /// Returns a typed material error, rejects nonnumeric codes, and rejects a numeric code wider
-    /// than the decoded value requires.
+    /// Returns a typed material error, including for nonnumeric or non-minimal codes.
     pub fn parse_qb2(input: &[u8]) -> Result<ParsedNumber, CesrError> {
         Self::from_parsed_material(QualifiedMaterial::parse_qb2(input)?)
     }
@@ -213,8 +208,7 @@ impl CesrNumber {
     ///
     /// # Errors
     ///
-    /// Returns a typed invariant error if shared code metadata cannot be represented as a byte
-    /// width. This cannot occur for the pinned numeric code table.
+    /// Returns a typed invariant error, which the numeric code table cannot trigger.
     pub fn raw(self) -> Result<Vec<u8>, CesrError> {
         integer_to_bytes(self.value, numeric_width(self.code())?)
     }

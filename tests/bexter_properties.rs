@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR Base64-text material.
+//! Property and near-miss tests for CESR Base64-text material.
 
 use keri_cesr::{CesrError, bexter::Base64Text};
 use proptest::{prelude::*, test_runner::TestCaseError};

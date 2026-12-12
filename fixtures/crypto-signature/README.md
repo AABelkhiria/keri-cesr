@@ -15,17 +15,11 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/crypto_signature.mjs
 ```
 
-`cases` covers all three unindexed-signature codes in the pinned `MatterCodex`: Ed25519, ECDSA
-secp256k1, and ECDSA secp256r1. The Ed25519 and P-256 cases use public signature/key vectors from
-the `crypto-verifier` fixture; the secp256k1 case is deterministic opaque material because the pinned
-reference has no secp256k1 verifier. Each case records exact raw bytes, qb64, qualified UTF-8 bytes,
-qb64-derived qb2, reverse qb64 construction, and optional verifier association.
+`cases` covers the three unindexed signature codes: Ed25519, secp256k1, and secp256r1. Ed25519 and
+P-256 reuse vectors from `crypto-verifier`; secp256k1 is opaque material because the reference has no
+secp256k1 verifier. `qb2_hex` is decoded from reference qb64 because `Matter._bexfil` is
+unimplemented.
 
-The pinned `Matter._bexfil` path is unimplemented, so `qb2_hex` is decoded from reference-produced
-qb64 with the pinned Base64 helper. Rust safely completes strict qb2 parsing.
-
-`rejected_cases` records the pinned short/empty-material failures and unfinished qb2 construction.
-`reference_quirks` records safe Rust divergences: exact raw construction rejects suffixes; semantic
-signature construction rejects non-signature codes; and optional verifier association rejects
-algorithm mismatches. Rust also replaces the reference's mutable verifier setter with consuming,
-immutable association methods.
+`rejected_cases` records short or empty material and qb2 input. `reference_quirks` records that Rust
+rejects raw suffixes, non-signature codes, and verifier algorithm mismatches, and replaces the mutable
+verifier setter with consuming methods.

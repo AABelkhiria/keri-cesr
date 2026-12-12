@@ -15,24 +15,17 @@ npm ci --prefix tools/reference-vectors
 node tools/reference-vectors/crypto_verifier.mjs
 ```
 
-`cases` covers transferable and non-transferable CESR codes for both reference-supported
-algorithms. Each case records exact raw key bytes, qb64, qualified UTF-8 bytes, qb64-derived qb2,
-serialization, compact signature, reverse qb64 construction, and positive/changed-message results.
-The fixed Ed25519 seed and P-256 private scalar are generator inputs only; neither secret is written
-to the fixture.
+`cases` covers transferable and non-transferable codes for Ed25519 and P-256, each with raw key,
+qb64, qb2, signature, qb64 construction, and valid/changed-message results. The Ed25519 seed and
+P-256 scalar are generator inputs and are not written to the fixture. `qb2_hex` is decoded from
+reference qb64 because `Matter._bexfil` is unimplemented.
 
-The pinned `Matter._bexfil` path is unimplemented, so `qb2_hex` is decoded from reference-produced
-qb64 with the pinned Base64 helper. Rust safely completes strict qb2 parsing.
+`rejected_cases` covers secp256k1, short material, a non-verification code, and qb2 input.
+`verification_edges` records malformed signatures and acceptance of both high-S and low-S P-256
+signatures. `reference_quirks` records that Rust rejects raw suffixes and validates keys at
+construction.
 
-`rejected_cases` covers the upstream secp256k1 rejection, short material, a non-verification code,
-and unfinished qb2 construction. `verification_edges` records malformed-signature behavior and the
-reference's intentional acceptance of both high-S and low-S P-256 signatures. `reference_quirks`
-records stricter Rust behavior: exact raw construction rejects suffixes, and public keys are
-cryptographically validated at construction rather than deferred until verification.
-
-`safe_p256_divergence` is the maintainer-approved resolution of an unsafe pinned behavior. The
-pinned `Verfer` passes serialization bytes to Noble's prehash API and therefore authenticates only
-the leftmost 32 bytes of longer inputs. Rust instead uses standard P-256 ECDSA with SHA-256 over the
-complete serialization. The fixture records the exact signature produced and accepted by the same
-pinned Noble primitive with `prehash: true`; it also proves that this safe signature and the pinned
-`Verfer` signature are intentionally not interchangeable.
+`safe_p256_divergence`: the pinned `Verfer` passes the serialization to Noble's prehash API, so it
+authenticates only the first 32 bytes. Rust uses standard P-256 ECDSA with SHA-256 over the whole
+serialization. The fixture records a signature from Noble with `prehash: true` and shows it is not
+interchangeable with the `Verfer` signature.

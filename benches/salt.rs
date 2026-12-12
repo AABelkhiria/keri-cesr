@@ -1,4 +1,4 @@
-//! Microbenchmarks for deterministic Argon2id signer derivation.
+//! Benchmarks for deterministic Argon2id signer derivation.
 
 use std::{hint::black_box, time::Duration};
 

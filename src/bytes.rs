@@ -52,14 +52,12 @@ pub fn concatenate(parts: &[&[u8]]) -> Result<Vec<u8>, CesrError> {
 
 /// Encodes an integer as exactly `length` big-endian bytes.
 ///
-/// Widths up to 16 bytes are supported so later CESR numeric material can avoid
-/// JavaScript's imprecise `number` representation. Zero encoded at width zero is
-/// the empty byte string; a non-zero value at width zero is rejected.
+/// Widths up to 16 bytes are supported. Zero at width zero is the empty byte string; a non-zero
+/// value at width zero is rejected.
 ///
 /// # Errors
 ///
-/// Returns [`CesrError`] when `length` is greater than 16 or the value does not
-/// fit in the requested width.
+/// Returns [`CesrError`] when `length` exceeds 16 or the value does not fit.
 ///
 /// ```
 /// use keri_cesr::{CesrError, bytes::{bytes_to_integer, integer_to_bytes}};
@@ -115,8 +113,7 @@ pub fn integer_to_bytes(value: u128, length: u8) -> Result<Vec<u8>, CesrError> {
 ///
 /// # Errors
 ///
-/// Returns [`CesrError::EmptyInput`] for empty input and
-/// [`CesrError::InputTooLarge`] for more than 16 bytes.
+/// Returns [`CesrError::EmptyInput`] or [`CesrError::InputTooLarge`] for more than 16 bytes.
 pub fn bytes_to_integer(input: &[u8]) -> Result<u128, CesrError> {
     if input.is_empty() {
         return Err(CesrError::EmptyInput {

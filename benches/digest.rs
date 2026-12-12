@@ -1,4 +1,4 @@
-//! Microbenchmarks for digest derivation, verification, and hostile-input parsing.
+//! Benchmarks for digest derivation, verification, and hostile-input parsing.
 
 use std::hint::black_box;
 

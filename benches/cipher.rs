@@ -1,4 +1,4 @@
-//! Microbenchmarks for ciphertext construction and hostile-input parsing.
+//! Benchmarks for ciphertext construction and hostile-input parsing.
 
 use std::hint::black_box;
 

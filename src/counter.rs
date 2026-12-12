@@ -1,8 +1,7 @@
-//! Validated CESR counters and protocol-stack version fields.
+//! CESR counters and protocol-stack version fields.
 //!
-//! Counters prefix groups of attached CESR material. Their hard code selects the group meaning and
-//! the width of the unsigned count. This module covers the complete table exposed by the pinned
-//! `signify-ts` `Counter` and makes prefix consumption explicit for stream callers.
+//! A counter prefixes a group of attached material; its hard code selects the group and the
+//! count width.
 
 use std::{fmt, str::FromStr};
 
@@ -57,9 +56,7 @@ impl CounterCodeSize {
     }
 }
 
-/// A validated CESR counter derivation code.
-///
-/// The private representation makes unsupported or reserved codes unrepresentable after parsing.
+/// A validated CESR counter code; unsupported codes are unrepresentable.
 ///
 /// ```compile_fail
 /// use keri_cesr::counter::CounterCode;
@@ -117,8 +114,12 @@ impl CounterCode {
     pub const BIG_ATTACHED_MATERIAL_QUADLETS: Self = Self::long("-0V", 3, 5);
     /// KERI/ACDC protocol-stack CESR semantic version (`--AAA`).
     pub const KERI_PROTOCOL_STACK: Self = Self::long("--AAA", 5, 3);
+    /// ESSR payload group: sealed byte-text payloads (`-Z`).
+    pub const ESSR_PAYLOADS: Self = Self::short("-Z");
+    /// Big ESSR payload group (`-0Z`).
+    pub const BIG_ESSR_PAYLOADS: Self = Self::long("-0Z", 3, 5);
 
-    /// Complete supported code table in pinned reference order.
+    /// Supported codes: the TypeScript reference's table in order, then keripy's ESSR groups.
     pub const ALL: &'static [Self] = &[
         Self::CONTROLLER_INDEXED_SIGNATURES,
         Self::WITNESS_INDEXED_SIGNATURES,
@@ -135,6 +136,8 @@ impl CounterCode {
         Self::ATTACHED_MATERIAL_QUADLETS,
         Self::BIG_ATTACHED_MATERIAL_QUADLETS,
         Self::KERI_PROTOCOL_STACK,
+        Self::ESSR_PAYLOADS,
+        Self::BIG_ESSR_PAYLOADS,
     ];
 
     /// Canonical hard-code text.
@@ -229,11 +232,10 @@ impl CounterVersion {
         Ok(Self { major, minor, patch })
     }
 
-    /// Parses the reference's one-to-three-component dotted form, filling omitted trailing
-    /// components from `fallback` and treating an explicitly empty component as zero.
+    /// Parses a one-to-three-component dotted version; omitted trailing components come from
+    /// `fallback` and empty ones are zero. Empty input returns `fallback`.
     ///
-    /// An empty input returns `fallback`. Unlike JavaScript `parseInt`, this parser rejects signs,
-    /// whitespace, numeric prefixes with trailing text, and more than three components.
+    /// Unlike JavaScript `parseInt`, rejects signs, whitespace and trailing text.
     ///
     /// # Errors
     ///
@@ -306,8 +308,7 @@ impl CounterVersion {
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] only if the shared integer encoder cannot represent a validated
-    /// one-digit component.
+    /// Returns [`CesrError`] only if encoding a validated component fails.
     pub fn qb64_digits(self) -> Result<String, CesrError> {
         let mut output = String::with_capacity(3);
         output.push_str(&encode_u64(u64::from(self.major), 1)?);
@@ -385,7 +386,7 @@ impl Counter {
         Ok(Self { code, count })
     }
 
-    /// Constructs the reference's default count of one.
+    /// Constructs a counter with the reference's default count of one.
     ///
     /// # Errors
     ///
@@ -394,11 +395,7 @@ impl Counter {
         Self::new(code, 1)
     }
 
-    /// Constructs a counter by decoding Base64 count digits.
-    ///
-    /// The digits need not be left-padded to the code's field width; canonical counter output is
-    /// always padded. This retains the reference constructor capability while validating the full
-    /// URL-safe alphabet and selected code range.
+    /// Constructs a counter from Base64 count digits, which need not be left-padded.
     ///
     /// # Errors
     ///
@@ -414,7 +411,7 @@ impl Counter {
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] if the packed version cannot be represented by its counter code.
+    /// Returns [`CesrError`] if the packed version does not fit the code.
     pub fn protocol_stack(version: CounterVersion) -> Result<Self, CesrError> {
         Self::new(CounterCode::KERI_PROTOCOL_STACK, version.packed_count())
     }
@@ -475,8 +472,7 @@ impl Counter {
 
     /// Parses exactly one qualified-binary counter.
     ///
-    /// Qualified-binary support is derived from the reference's exact qb64 bytes because its qb2
-    /// constructor is empty at the pinned revision.
+    /// Derived from qb64 because the reference's qb2 constructor is empty.
     ///
     /// # Errors
     ///
@@ -539,13 +535,11 @@ impl Counter {
         self.count
     }
 
-    /// Decodes this counter as a protocol-stack semantic version.
-    ///
-    /// Returns `None` for ordinary group counters.
+    /// Decodes a protocol-stack version, or `None` for group counters.
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] if an internally validated protocol-stack count cannot be decoded.
+    /// Returns [`CesrError`] if a validated count cannot be decoded.
     pub fn protocol_version(self) -> Result<Option<CounterVersion>, CesrError> {
         if self.code == CounterCode::KERI_PROTOCOL_STACK {
             Ok(Some(CounterVersion::from_packed_count(self.count)?))
@@ -558,7 +552,7 @@ impl Counter {
     ///
     /// # Errors
     ///
-    /// Returns [`CesrError`] if the shared integer encoder cannot represent the validated count.
+    /// Returns [`CesrError`] if encoding a validated count fails.
     pub fn count_b64(self) -> Result<String, CesrError> {
         let width = u8::try_from(self.code.size().soft_size()).map_err(|_| CesrError::IntegerOverflow {
             context: "counter soft width",
@@ -566,9 +560,7 @@ impl Counter {
         encode_u64(u64::from(self.count), width)
     }
 
-    /// Encodes the count with an explicit minimum width.
-    ///
-    /// This is the typed equivalent of the reference's `countToB64(length)` helper.
+    /// Encodes the count with a minimum width, like the reference's `countToB64(length)`.
     ///
     /// # Errors
     ///
@@ -746,7 +738,7 @@ mod tests {
 
     #[test]
     fn table_matches_reference_shape() -> Result<(), CesrError> {
-        assert_eq!(CounterCode::ALL.len(), 15);
+        assert_eq!(CounterCode::ALL.len(), 17);
         for code in CounterCode::ALL {
             assert_eq!(code.as_str().parse::<CounterCode>()?, *code);
             let size = code.size();

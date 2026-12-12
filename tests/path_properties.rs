@@ -1,4 +1,4 @@
-//! Property and invalid-near-miss coverage for CESR SAD paths.
+//! Property and near-miss tests for CESR SAD paths.
 
 use keri_cesr::{
     CesrError,

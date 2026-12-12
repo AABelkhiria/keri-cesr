@@ -10,8 +10,7 @@ use crate::CesrError;
 
 /// A semantic subset of the derivation-code table.
 ///
-/// Membership mirrors the named codices exported by the pinned TypeScript reference. Codes may
-/// belong to more than one family; for example, `E` is both a general matter and a digest code.
+/// Mirrors the reference's named codices. A code may be in several, e.g. `E` is general and digest.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum CodeFamily {
@@ -25,12 +24,14 @@ pub enum CodeFamily {
     Numeric,
     /// Variable-size Base64 text encodings (`BexDex`).
     Base64Text,
+    /// Variable-size byte-string encodings (keripy's `TexDex`).
+    Bytes,
 }
 
 /// Fixed and variable sizing information for one derivation code.
 ///
-/// Values are expressed in bytes for raw/lead sizes and characters for hard, soft, and full
-/// qualified sizes. Variable-size codes have no fixed full or raw size.
+/// Raw and lead sizes are bytes; hard, soft, and full sizes are characters. Variable-size codes
+/// have no fixed full or raw size.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct CodeSize {
     hard: usize,
@@ -100,9 +101,8 @@ impl CodeSize {
 
 /// A validated CESR qualified-material derivation code.
 ///
-/// Construction is limited to [`FromStr`] and the named constants, so unsupported codes cannot be
-/// represented. All 50 codes accepted by the pinned reference table are available through
-/// [`DerivationCode::ALL`], including reserved codes without an upstream semantic name.
+/// Only [`FromStr`] and the named constants construct one, so unsupported codes are unrepresentable.
+/// [`DerivationCode::ALL`] lists all 50 reference codes, reserved ones included.
 ///
 /// ```compile_fail
 /// use keri_cesr::code::DerivationCode;
@@ -204,10 +204,22 @@ impl DerivationCode {
     pub const BASE64_TEXT_BIG_LEAD_1: Self = Self::variable("8AAA", 4, 1);
     /// Large variable Base64 text code with two lead bytes (`9AAA`).
     pub const BASE64_TEXT_BIG_LEAD_2: Self = Self::variable("9AAA", 4, 2);
+    /// Small variable byte-text code with no lead byte (`4B`).
+    pub const BYTES_LEAD_0: Self = Self::variable("4B", 2, 0);
+    /// Small variable byte-text code with one lead byte (`5B`).
+    pub const BYTES_LEAD_1: Self = Self::variable("5B", 2, 1);
+    /// Small variable byte-text code with two lead bytes (`6B`).
+    pub const BYTES_LEAD_2: Self = Self::variable("6B", 2, 2);
+    /// Large variable byte-text code with no lead byte (`7AAB`).
+    pub const BYTES_BIG_LEAD_0: Self = Self::variable("7AAB", 4, 0);
+    /// Large variable byte-text code with one lead byte (`8AAB`).
+    pub const BYTES_BIG_LEAD_1: Self = Self::variable("8AAB", 4, 1);
+    /// Large variable byte-text code with two lead bytes (`9AAB`).
+    pub const BYTES_BIG_LEAD_2: Self = Self::variable("9AAB", 4, 2);
 
     /// Every hard code present in the pinned reference's `Matter.Sizes` table.
     ///
-    /// Order matches the TypeScript table declaration and the checked-in cross-language fixture.
+    /// Order matches the TypeScript table and the cross-language fixture.
     pub const ALL: &'static [Self] = &[
         Self::ED25519_SEED,
         Self::ED25519_NONTRANSFERABLE,
@@ -253,12 +265,12 @@ impl DerivationCode {
         Self::BASE64_TEXT_BIG_LEAD_0,
         Self::BASE64_TEXT_BIG_LEAD_1,
         Self::BASE64_TEXT_BIG_LEAD_2,
-        Self::variable("4B", 2, 0),
-        Self::variable("5B", 2, 1),
-        Self::variable("6B", 2, 2),
-        Self::variable("7AAB", 4, 0),
-        Self::variable("8AAB", 4, 1),
-        Self::variable("9AAB", 4, 2),
+        Self::BYTES_LEAD_0,
+        Self::BYTES_LEAD_1,
+        Self::BYTES_LEAD_2,
+        Self::BYTES_BIG_LEAD_0,
+        Self::BYTES_BIG_LEAD_1,
+        Self::BYTES_BIG_LEAD_2,
     ];
 
     /// Canonical hard-code text.
@@ -311,6 +323,7 @@ impl DerivationCode {
             CodeFamily::Digest => matches!(self.value, "E" | "F" | "G" | "H" | "I" | "0D" | "0E" | "0F" | "0G"),
             CodeFamily::Numeric => matches!(self.value, "M" | "0H" | "N" | "0A"),
             CodeFamily::Base64Text => matches!(self.value, "4A" | "5A" | "6A" | "7AAA" | "8AAA" | "9AAA"),
+            CodeFamily::Bytes => matches!(self.value, "4B" | "5B" | "6B" | "7AAB" | "8AAB" | "9AAB"),
         }
     }
 }
@@ -368,13 +381,12 @@ impl TryFrom<&str> for DerivationCode {
 
 /// Returns the hard-code length selected by the first qualified Base64 character.
 ///
-/// This reproduces `Matter.Hards` without allocating a 64-entry map. It does not assert that a
-/// complete supported code follows the selector; use [`DerivationCode::from_str`] for that.
+/// Reproduces `Matter.Hards` without a map. It does not check that a supported code follows; use
+/// [`DerivationCode::from_str`] for that.
 ///
 /// # Errors
 ///
-/// Returns [`CesrError::InvalidCodeCharacter`] when `selector` is not an ASCII alphanumeric CESR
-/// hard-code selector.
+/// Returns [`CesrError::InvalidCodeCharacter`] for a non-alphanumeric `selector`.
 pub fn hard_code_size(selector: u8) -> Result<usize, CesrError> {
     match selector {
         b'A'..=b'Z' | b'a'..=b'z' => Ok(1),
