@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "keri-cesr"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "argon2id-p1",
  "base64",
