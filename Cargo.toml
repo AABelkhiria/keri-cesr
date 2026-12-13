@@ -1,6 +1,6 @@
 [package]
 name = "keri-cesr"
-version = "0.1.1"
+version = "0.1.2"
 description = "CESR primitives and KERI cryptography"
 edition = "2024"
 rust-version = "1.97"
